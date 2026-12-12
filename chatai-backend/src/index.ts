@@ -923,6 +923,55 @@ async function runMigrations() {
         }
       }
 
+      // Personal Agent Tables & RLS Policies
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS personal_agents (
+          id TEXT PRIMARY KEY,
+          tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+          name TEXT NOT NULL DEFAULT 'Aria',
+          persona JSONB DEFAULT '{}',
+          running_summary TEXT,
+          system_prompt TEXT,
+          onboarding_completed BOOLEAN DEFAULT false,
+          onboarding_answers JSONB DEFAULT '{}',
+          preferred_model TEXT DEFAULT 'gpt-4o',
+          connected_integrations JSONB DEFAULT '[]',
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW(),
+          CONSTRAINT unique_tenant_personal_agent UNIQUE (tenant_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS personal_agent_messages (
+          id TEXT PRIMARY KEY,
+          personal_agent_id TEXT REFERENCES personal_agents(id) ON DELETE CASCADE,
+          tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+          role TEXT NOT NULL,
+          content TEXT NOT NULL,
+          delegated_task_id TEXT,
+          delegated_agent_role TEXT,
+          delegation_result JSONB,
+          metadata JSONB DEFAULT '{}',
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS personal_agent_memories (
+          id TEXT PRIMARY KEY,
+          personal_agent_id TEXT REFERENCES personal_agents(id) ON DELETE CASCADE,
+          tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
+          key TEXT NOT NULL,
+          value TEXT NOT NULL,
+          category TEXT DEFAULT 'fact',
+          importance INTEGER DEFAULT 5,
+          is_user_corrected BOOLEAN DEFAULT false,
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        ALTER TABLE personal_agents ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE personal_agent_messages ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE personal_agent_memories ENABLE ROW LEVEL SECURITY;
+      `).catch((e: any) => logger.warn('[Migration] personal_agents RLS: ' + e.message));
+
       logger.info('🚀 Backend services fully initialized after successful database migration.')
     } catch (startupErr: any) {
       console.error('❌ Error initializing services after migrations:', startupErr.message)
@@ -977,6 +1026,9 @@ import securityRoutes from './routes/security'
 import collaborationRoutes from './routes/collaboration'
 import observabilityRoutes from './routes/observability'
 import personalAgentRoutes from './routes/personal-agent'
+import codingAgentRoutes from './routes/coding-agent'
+import agentShieldRoutes from './routes/agent-shield'
+import { startScheduledShieldScanner } from './jobs/agent-shield-scheduled'
 import { authMiddleware } from './middleware/auth.middleware'
 
 
@@ -1109,8 +1161,12 @@ app.use('/api/collaboration', collaborationRoutes)
 app.use('/collaboration', collaborationRoutes)
 app.use('/api/observability', observabilityRoutes)
 app.use('/observability', observabilityRoutes)
-app.use('/api/personal-agent', personalAgentRoutes)
-app.use('/personal-agent', personalAgentRoutes)
+app.use('/api/personal-agent', authMiddleware, personalAgentRoutes)
+app.use('/personal-agent', authMiddleware, personalAgentRoutes)
+app.use('/api/coding-agent', authMiddleware, codingAgentRoutes)
+app.use('/coding-agent', authMiddleware, codingAgentRoutes)
+app.use('/api/security/shield', authMiddleware, agentShieldRoutes)
+app.use('/security/shield', authMiddleware, agentShieldRoutes)
 
 
 app.post('/api/runs/:runId/actions/:actionId/approve', authMiddleware, async (req, res) => {
@@ -1232,6 +1288,9 @@ app.use(errorHandler);
 
 // ── Initialize Jobs ───────────────────────────────────────────────
 initDailyReports();
+if (process.env.NODE_ENV !== 'test') {
+  startScheduledShieldScanner(app);
+}
 
 server.listen(PORT, () => {
   logger.info(`
@@ -1242,6 +1301,7 @@ server.listen(PORT, () => {
   `)
 })
 
+export { server, app }
 export default app
 
 /*

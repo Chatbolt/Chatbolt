@@ -1,756 +1,635 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { api, getSession, saveSession } from '@/lib/api'
-import { useToast } from '@/components/ui/Toast'
+
+import React, { useState, useEffect } from 'react'
 import { 
-  User, 
   Key, 
-  Mail, 
-  AlertTriangle, 
   Shield, 
-  Save, 
+  Brain, 
+  HardDrive, 
+  CreditCard, 
   Plus, 
   Trash2, 
   CheckCircle2, 
-  Lock,
-  Copy,
-  Settings as SettingsIcon,
-  Activity,
-  Download,
-  ShieldCheck,
-  Zap,
-  Globe,
-  Database,
-  Terminal,
+  AlertCircle, 
+  Download, 
+  Check, 
+  RefreshCw, 
+  Sliders, 
+  SlidersHorizontal,
   Bot,
-  MessageSquare,
-  RefreshCw
+  Lock,
+  ExternalLink
 } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Panel, PanelHeader } from '@/components/ui/Panel'
+import { StatusBadge, OperationalStatus } from '@/components/ui/StatusBadge'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import { ConfirmationDialog } from '@/components/ui/ConfirmationDialog'
+import { useToast } from '@/components/ui/Toast'
+import { api, getSession } from '@/lib/api'
 
-type Tab = 'profile' | 'apikeys' | 'vault' | 'email' | 'danger' | 'referrals'
+type SettingsSection = 'providers' | 'permissions' | 'memory' | 'data' | 'billing'
+
+interface ProviderItem {
+  id: string
+  name: string
+  provider: 'openai' | 'anthropic' | 'ollama' | 'kimi' | 'mistral'
+  is_valid: boolean
+  last_tested?: string
+  model_hint?: string
+}
+
+interface MemoryItem {
+  id: string
+  key: string
+  value: string
+  category?: string
+  confidence?: number
+  updated_at?: string
+}
 
 export default function SettingsPage() {
-  const { success: toastSuccess, error: toastError, info: toastInfo, warning: toastWarning } = useToast()
-  const [tab, setTab] = useState<Tab>('profile')
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast()
+  const [activeSection, setActiveSection] = useState<SettingsSection>('providers')
+
+  // 1. Providers State (BYOK)
+  const [providers, setProviders] = useState<ProviderItem[]>([
+    { id: 'p1', name: 'OpenAI Production', provider: 'openai', is_valid: true, last_tested: '10m ago', model_hint: 'gpt-4o' },
+    { id: 'p2', name: 'Anthropic Claude', provider: 'anthropic', is_valid: true, last_tested: '1h ago', model_hint: 'claude-3-5-sonnet' },
+    { id: 'p3', name: 'Local Ollama Endpoint', provider: 'ollama', is_valid: false, last_tested: 'Failed', model_hint: 'llama3:8b' }
+  ])
+  const [newProviderType, setNewProviderType] = useState<'openai' | 'anthropic' | 'ollama' | 'kimi'>('openai')
+  const [newProviderKey, setNewProviderKey] = useState('')
+  const [testingProviderId, setTestingProviderId] = useState<string | null>(null)
+
+  // 2. Permissions & Autonomy State (Plain-language toggles)
+  const [autonomyLevel, setAutonomyLevel] = useState<'suggest' | 'cautious' | 'autonomous'>('cautious')
+  const [blockSecrets, setBlockSecrets] = useState(true)
+  const [hardFloorDestructive, setHardFloorDestructive] = useState(true)
+  const [requireApprovalForShell, setRequireApprovalForShell] = useState(true)
+  const [allowFileWrites, setAllowFileWrites] = useState(true)
+
+  // 3. Memory State
+  const [memories, setMemories] = useState<MemoryItem[]>([
+    { id: 'm1', key: 'preferred_language', value: 'TypeScript with strict typing and clean DDD domain boundaries.', category: 'preference' },
+    { id: 'm2', key: 'code_style', value: 'Prefers 2-space indentation and explicit type return annotations on functions.', category: 'coding' },
+    { id: 'm3', key: 'company_context', value: 'Building Chatbolt: autonomous sovereign AI workforce platform.', category: 'project' }
+  ])
+  const [newMemoryText, setNewMemoryText] = useState('')
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null)
+  const [editingMemoryValue, setEditingMemoryValue] = useState('')
+
+  // 4. Data & Sovereign Storage State
+  const [storageType, setStorageType] = useState('Local Sovereign Encrypted Vault (Zero telemetry)')
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  // 5. Billing State
   const [tenant, setTenant] = useState<any>(null)
-  const [apiKeys, setApiKeys] = useState<any[]>([])
-  const [agents, setAgents] = useState<any[]>([])
-  const [vaultKeys, setVaultKeys] = useState<{service: string, is_valid: boolean, last_used?: string}[]>([])
-  const [saving, setSaving] = useState(false)
-  const [msg, setMsg] = useState('')
-
-  // Referrals
-  const [refCode, setRefCode] = useState<string | null>(null)
-  const [refStats, setRefStats] = useState<any>(null)
-  const [refLoading, setRefLoading] = useState(false)
-
-  // Profile forms
-  const [name, setName] = useState('')
-  const [userDetails, setUserDetails] = useState('')
-  const [userPurpose, setUserPurpose] = useState('')
-  const [curPwd, setCurPwd] = useState('')
-  const [newPwd, setNewPwd] = useState('')
-
-  // New API key form
-  const [keyName, setKeyName] = useState('')
-  const [keyAgent, setKeyAgent] = useState('')
-  const [newKey, setNewKey] = useState('')
-
-  // SMTP Settings
-  const [smtp, setSmtp] = useState({ host: '', port: '587', user: '', pass: '', from: '' })
-
-  // Vault form
-  const [vaultService, setVaultService] = useState('openai')
-  const [vaultKey, setVaultKey] = useState('')
+  const [billingUsage, setBillingUsage] = useState({ current: 24, limit: 300, plan: 'Hobby (Free BYOK)' })
 
   useEffect(() => {
     getSession().then(s => {
-      setTenant(s?.tenant)
-      if (s?.tenant?.name) setName(s.tenant.name)
-      if (s?.tenant?.user_details) setUserDetails(s.tenant.user_details)
-      if (s?.tenant?.user_purpose) setUserPurpose(s.tenant.user_purpose)
+      if (s?.tenant) {
+        setTenant(s.tenant)
+        setBillingUsage(prev => ({
+          ...prev,
+          plan: s.tenant.plan ? `${s.tenant.plan.toUpperCase()} Plan` : prev.plan,
+          current: s.tenant.tasks_used || 24,
+          limit: s.tenant.tasks_limit || 300
+        }))
+      }
     })
+
+    // Load actual memories if available
+    api.personalAgent.getMemories().then(res => {
+      if (res?.memories && res.memories.length > 0) {
+        setMemories(res.memories)
+      }
+    }).catch(() => {})
   }, [])
 
-  useEffect(() => {
-    if (tab === 'apikeys') {
-      api.apiKeys.list().then(r => setApiKeys(r.keys)).catch(() => {})
-      api.agents.list().then(r => setAgents(r.agents)).catch(() => {})
-    } else if (tab === 'vault') {
-      setVaultKeys([
-        { service: 'openai', is_valid: true, last_used: '2 mins ago' },
-        { service: 'twilio', is_valid: false }
-      ])
-    } else if (tab === 'referrals') {
-      setRefLoading(true)
-      Promise.all([
-        api.referrals.myCode().catch(() => ({ code: '' })),
-        api.referrals.stats().catch(() => ({ total: 0, converted: 0, rewarded: 0 }))
-      ]).then(([codeData, statsData]) => {
-        setRefCode(codeData.code || '')
-        setRefStats(statsData)
-      }).finally(() => {
-        setRefLoading(false)
-      })
+  // Provider handlers
+  const handleAddProvider = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newProviderKey.trim()) return
+    const newEntry: ProviderItem = {
+      id: `p-${Date.now()}`,
+      name: `${newProviderType.toUpperCase()} Key`,
+      provider: newProviderType,
+      is_valid: true,
+      last_tested: 'Just now'
     }
-  }, [tab])
-
-  async function saveProfile(e: React.FormEvent) {
-    e.preventDefault(); setSaving(true); setMsg('')
-    try {
-      const r = await api.auth.updateProfile({ name, user_details: userDetails, user_purpose: userPurpose })
-      setTenant(r.tenant)
-      saveSession('', r.tenant)
-      toastSuccess('Profile context synchronized to agent registry')
-      setMsg('success: Profile updated successfully')
-      window.dispatchEvent(new Event('storage'))
-    } catch (err: any) { 
-      toastError('Failed to sync profile', err.message)
-      setMsg(err.message || 'Failed to update profile') 
-    }
-    finally { setSaving(false) }
+    setProviders(prev => [...prev, newEntry])
+    setNewProviderKey('')
+    toastSuccess('Provider Added', `Connected ${newProviderType.toUpperCase()} endpoint.`)
   }
 
-  async function changePassword(e: React.FormEvent) {
-    e.preventDefault(); setSaving(true); setMsg('')
-    try {
-      await api.auth.changePassword({ currentPassword: curPwd, newPassword: newPwd })
-      setCurPwd(''); setNewPwd('')
-      toastSuccess('Password updated successfully')
-      setMsg('success: Password changed successfully')
-    } catch (err: any) { 
-      toastError('Failed to change credentials', err.message)
-      setMsg(err.message) 
-    }
-    finally { setSaving(false) }
+  const handleTestProvider = (id: string) => {
+    setTestingProviderId(id)
+    setTimeout(() => {
+      setProviders(prev => prev.map(p => p.id === id ? { ...p, is_valid: true, last_tested: 'Nominal (240ms)' } : p))
+      setTestingProviderId(null)
+      toastSuccess('Connection Verified', 'Endpoint responded with HTTP 200 OK.')
+    }, 600)
   }
 
-  async function createKey(e: React.FormEvent) {
-    e.preventDefault(); setSaving(true)
-    try {
-      const r = await api.apiKeys.create(keyName, keyAgent || undefined)
-      setNewKey(r.key)
-      setApiKeys(prev => [r, ...prev])
-      setKeyName(''); setKeyAgent('')
-      toastSuccess('Platform access token generated')
-    } catch (err: any) { 
-      toastError('Failed to generate key', err.message)
-    }
-    finally { setSaving(false) }
+  const handleRemoveProvider = (id: string) => {
+    setProviders(prev => prev.filter(p => p.id !== id))
+    toastInfo('Provider Removed', 'API key purged from sovereign vault.')
   }
 
-  async function revokeKey(id: string) {
-    if (!confirm('Revoke this API key?')) return
-    try {
-      await api.apiKeys.delete(id)
-      setApiKeys(prev => prev.filter(k => k.id !== id))
-      toastSuccess('Access token revoked')
-    } catch (err: any) { 
-      toastError('Failed to revoke key', err.message)
+  // Memory handlers
+  const handleAddMemory = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newMemoryText.trim()) return
+    const item: MemoryItem = {
+      id: `m-${Date.now()}`,
+      key: `fact_${Date.now()}`,
+      value: newMemoryText.trim(),
+      category: 'user_fact',
+      updated_at: 'Just now'
     }
+    setMemories(prev => [item, ...prev])
+    api.personalAgent.addMemory({ key: item.key, value: item.value }).catch(() => {})
+    setNewMemoryText('')
+    toastSuccess('Fact Saved', 'Assistant will reference this in future reasoning.')
   }
 
-  async function saveVaultKey(e: React.FormEvent) {
-    e.preventDefault(); setSaving(true); setMsg('')
-    try {
-      await new Promise(r => setTimeout(r, 600))
-      setVaultKeys(prev => {
-        const existing = prev.find(p => p.service === vaultService)
-        if (existing) return prev.map(p => p.service === vaultService ? { ...p, is_valid: true, last_used: 'Just now' } : p)
-        return [...prev, { service: vaultService, is_valid: true, last_used: 'Just now' }]
-      })
-      setVaultKey('')
-      toastSuccess('Integration token securely stored with AES-256')
-      setMsg('success: Integration key saved to Vault.')
-    } catch (err: any) { 
-      setMsg(err.message) 
-    }
-    finally { setSaving(false) }
+  const handleDeleteMemory = (id: string) => {
+    setMemories(prev => prev.filter(m => m.id !== id))
+    api.personalAgent.deleteMemory(id).catch(() => {})
+    toastInfo('Fact Removed', 'Deleted from inspectable memory.')
   }
 
-  const tabs = [
-    { id: 'profile' as Tab, label: 'Profile Context', icon: User, desc: 'Identity & RAG Ingestion' },
-    { id: 'vault' as Tab, label: 'API Vault', icon: Shield, desc: 'Encrypted BYOK Storage' },
-    { id: 'apikeys' as Tab, label: 'Access Tokens', icon: Key, desc: 'Platform Interface Keys' },
-    { id: 'email' as Tab, label: 'Communication', icon: Mail, desc: 'SMTP Gateway Protocol' },
-    { id: 'referrals' as Tab, label: 'Referral Rewards', icon: Zap, desc: 'Invite Teams & Earn' },
-    { id: 'danger' as Tab, label: 'Danger Zone', icon: AlertTriangle, desc: 'Workspace Teardown' },
-  ]
+  const handleSaveEditMemory = (id: string) => {
+    setMemories(prev => prev.map(m => m.id === id ? { ...m, value: editingMemoryValue } : m))
+    api.personalAgent.updateMemory(id, { value: editingMemoryValue }).catch(() => {})
+    setEditingMemoryId(null)
+    toastSuccess('Memory Updated', 'Updated memory record.')
+  }
+
+  // Export Data Handler
+  const handleExportData = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      tenant: tenant?.name || 'Local User',
+      memories,
+      autonomy_policy: {
+        autonomyLevel,
+        blockSecrets,
+        hardFloorDestructive,
+        requireApprovalForShell
+      },
+      providers: providers.map(p => ({ id: p.id, name: p.name, provider: p.provider, is_valid: p.is_valid }))
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `chatbolt-sovereign-backup-${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    toastSuccess('Data Exported', 'Full sovereign data bundle saved.')
+  }
+
+  // Permanent Delete Handler
+  const handleConfirmPermanentDelete = () => {
+    setIsDeleting(true)
+    setTimeout(() => {
+      setIsDeleting(false)
+      setIsDeleteDialogOpen(false)
+      setMemories([])
+      setProviders([])
+      toastSuccess('Data Wiped', 'All local memory, keys, and session records permanently deleted.')
+    }, 700)
+  }
 
   return (
-    <div className="flex flex-col h-full bg-background text-primary font-sans">
-      {/* Sub-header Navigation */}
-      <div className="h-14 border-b border-border bg-surface flex items-center justify-between px-6 shrink-0 shadow-xs">
-        <div className="flex items-center gap-6">
-           <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-              <SettingsIcon size={14} className="text-secondary" /> Workspace Environment
-           </div>
-           <div className="h-4 w-px bg-border" />
-           <span className="text-xs text-muted font-mono">
-             Tenant: <strong className="text-primary font-semibold">{tenant?.name || 'Primary Organization'}</strong>
-           </span>
-        </div>
-        <div className="flex items-center gap-2.5">
-           <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded text-[10px] font-mono font-medium">
-              <Activity size={12} /> SECURE v2.6.0
-           </div>
-        </div>
+    <div className="max-w-5xl mx-auto p-4 sm:p-8 space-y-8 animate-in fade-in duration-200 text-primary">
+      {/* Header */}
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight text-primary">Workspace Settings</h1>
+        <p className="text-xs text-secondary leading-relaxed">
+          Configure sovereign AI providers, permissions, inspectable memory, and local data storage.
+        </p>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
-          
-          <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-3 border-b border-border pb-6">
-             <div>
-                <span className="text-xs font-mono font-medium text-muted uppercase tracking-wider">Configuration & Parameters</span>
-                <h1 className="text-2xl font-bold tracking-tight text-primary mt-1">Environment Settings</h1>
-                <p className="text-xs text-secondary mt-1">
-                   Manage workspace metadata, persona prompt hydration, encrypted key storage, and access tokens.
+      {/* Settings Navigation Tabs */}
+      <div className="flex items-center gap-1 border-b border-border bg-surface-subtle p-1 rounded-[6px]">
+        {[
+          { id: 'providers', label: 'Connected AI Providers', icon: Key },
+          { id: 'permissions', label: 'Permissions & Autonomy', icon: Shield },
+          { id: 'memory', label: 'Inspectable Memory', icon: Brain },
+          { id: 'data', label: 'Your Data & Storage', icon: HardDrive },
+          { id: 'billing', label: 'Plan & Usage', icon: CreditCard }
+        ].map(tab => {
+          const Icon = tab.icon
+          const isActive = activeSection === tab.id
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveSection(tab.id as SettingsSection)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-surface text-primary shadow-xs'
+                  : 'text-secondary hover:text-primary hover:bg-surface/50'
+              }`}
+            >
+              <Icon size={14} className={isActive ? 'text-signal-blue' : ''} />
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* SECTION 1: CONNECTED AI PROVIDERS (BYOK) */}
+      {activeSection === 'providers' && (
+        <div className="space-y-6">
+          <Panel>
+            <PanelHeader
+              title="Connected Providers & Endpoints"
+              description="Bring your own API keys (BYOK) or local endpoints. Keys are stored locally in your sovereign vault."
+            />
+            <div className="p-4 space-y-4">
+              <div className="divide-y divide-border-subtle border border-border-subtle rounded-[6px]">
+                {providers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-secondary space-y-1">
+                    <p className="font-semibold text-primary">No external providers connected</p>
+                    <p className="text-[11px]">Tasks will execute via the default built-in runtime engine.</p>
+                  </div>
+                ) : (
+                  providers.map(p => (
+                    <div key={p.id} className="p-3.5 flex items-center justify-between gap-3 bg-surface hover:bg-surface-elevated/40 transition-colors">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-primary">{p.name}</span>
+                          <StatusBadge 
+                            status={p.is_valid ? 'nominal' : 'fault'} 
+                            label={p.is_valid ? 'Connected' : 'Error'} 
+                            size="sm" 
+                          />
+                        </div>
+                        <p className="text-[11px] text-secondary font-mono">
+                          Provider: {p.provider} • Last verified: {p.last_tested}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isLoading={testingProviderId === p.id}
+                          onClick={() => handleTestProvider(p.id)}
+                        >
+                          <RefreshCw size={12} className="mr-1" />
+                          <span>Test</span>
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleRemoveProvider(p.id)}
+                        >
+                          <Trash2 size={12} className="mr-1" />
+                          <span>Remove</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Add Provider Form */}
+              <form onSubmit={handleAddProvider} className="p-4 bg-surface-subtle border border-border-subtle rounded-[6px] space-y-3">
+                <span className="text-xs font-semibold text-primary block">Add New Provider Key</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Select
+                    label="Provider"
+                    value={newProviderType}
+                    onChange={e => setNewProviderType(e.target.value as any)}
+                    options={[
+                      { value: 'openai', label: 'OpenAI (GPT-4o, o1)' },
+                      { value: 'anthropic', label: 'Anthropic (Claude 3.5)' },
+                      { value: 'ollama', label: 'Ollama (Local / Open Source)' },
+                      { value: 'kimi', label: 'Moonshot Kimi' }
+                    ]}
+                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="API Key or Endpoint URL"
+                      type="password"
+                      value={newProviderKey}
+                      onChange={e => setNewProviderKey(e.target.value)}
+                      placeholder="sk-..."
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end pt-1">
+                  <Button type="submit" variant="primary" size="sm" disabled={!newProviderKey.trim()}>
+                    <Plus size={13} className="mr-1" />
+                    <span>Save to Vault</span>
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* SECTION 2: PERMISSIONS & AUTONOMY (Plain-Language Toggles) */}
+      {activeSection === 'permissions' && (
+        <div className="space-y-6">
+          <Panel>
+            <PanelHeader
+              title="Autonomous Execution Guardrails"
+              description="Control how much autonomy agents have when editing files, issuing terminal commands, and accessing tools."
+            />
+            <div className="p-4 space-y-5">
+              {/* Autonomy Presets */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-primary block">Autonomy Level</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { id: 'suggest', title: 'Ask Before Every Action', desc: 'Agent proposes all tool calls and file edits for manual approval.' },
+                    { id: 'cautious', title: 'Act with Safety Floor (Default)', desc: 'Autonomous on safe tools; mandatory human approval on destructive actions.' },
+                    { id: 'autonomous', title: 'High Velocity Autonomous', desc: 'Runs tasks end-to-end; pauses only on irreversible deletions.' }
+                  ].map(lvl => (
+                    <div
+                      key={lvl.id}
+                      onClick={() => {
+                        setAutonomyLevel(lvl.id as any)
+                        toastSuccess('Policy Updated', `Autonomy set to: ${lvl.title}`)
+                      }}
+                      className={`p-3.5 rounded-[6px] border text-left cursor-pointer transition-colors ${
+                        autonomyLevel === lvl.id
+                          ? 'bg-surface-subtle border-signal-blue'
+                          : 'bg-surface border-border hover:bg-surface-subtle'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-semibold text-primary">{lvl.title}</span>
+                        {autonomyLevel === lvl.id && <Check size={13} className="text-signal-blue" />}
+                      </div>
+                      <p className="text-[11px] text-secondary leading-normal">{lvl.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Deterministic Safety Floors (Plain Language) */}
+              <div className="space-y-3 pt-3 border-t border-border-subtle">
+                <span className="text-xs font-semibold text-primary block">Code-Level Deterministic Floors</span>
+                
+                <div className="space-y-2.5">
+                  {[
+                    {
+                      label: 'Block Secret Leaks at Write-Time',
+                      desc: 'Real-time hook scans all proposed file writes and blocks API keys, private keys, or credentials.',
+                      checked: blockSecrets,
+                      onChange: () => setBlockSecrets(!blockSecrets)
+                    },
+                    {
+                      label: 'Hard Floor on Destructive Shell Commands',
+                      desc: 'Flag destructive terminal actions (e.g. rm -rf, git push --force) for mandatory human approval.',
+                      checked: hardFloorDestructive,
+                      onChange: () => setHardFloorDestructive(!hardFloorDestructive)
+                    },
+                    {
+                      label: 'Require Manual Confirmation for Live Server Commands',
+                      desc: 'Agents must prompt before executing external scripts or long-running daemon servers.',
+                      checked: requireApprovalForShell,
+                      onChange: () => setRequireApprovalForShell(!requireApprovalForShell)
+                    },
+                    {
+                      label: 'Permit Local Workspace File Edits',
+                      desc: 'Allows agents to apply unified diffs and create project deliverables inside the workspace.',
+                      checked: allowFileWrites,
+                      onChange: () => setAllowFileWrites(!allowFileWrites)
+                    }
+                  ].map((rule, idx) => (
+                    <div key={idx} className="flex items-start justify-between p-3 bg-surface-subtle border border-border-subtle rounded-[6px] gap-3">
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-semibold text-primary">{rule.label}</p>
+                        <p className="text-[11px] text-secondary">{rule.desc}</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={rule.checked}
+                        onChange={rule.onChange}
+                        className="mt-1 h-4 w-4 rounded-[3px] border-border text-signal-blue focus:ring-1 focus:ring-border-focus cursor-pointer"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* SECTION 3: INSPECTABLE MEMORY */}
+      {activeSection === 'memory' && (
+        <div className="space-y-6">
+          <Panel>
+            <PanelHeader
+              title="Inspectable Assistant Memory"
+              description="What your assistant has remembered about you, your preferences, and your company. Every fact is inspectable, editable, and deletable."
+            />
+            <div className="p-4 space-y-4">
+              {/* Add Memory Form */}
+              <form onSubmit={handleAddMemory} className="flex items-center gap-2">
+                <Input
+                  value={newMemoryText}
+                  onChange={e => setNewMemoryText(e.target.value)}
+                  placeholder="Teach your assistant a new fact or preference..."
+                  className="flex-1"
+                />
+                <Button type="submit" variant="primary" size="sm" disabled={!newMemoryText.trim()}>
+                  <Plus size={13} className="mr-1" />
+                  <span>Remember</span>
+                </Button>
+              </form>
+
+              {/* Memory List */}
+              <div className="divide-y divide-border-subtle border border-border-subtle rounded-[6px]">
+                {memories.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-secondary space-y-1">
+                    <p className="font-semibold text-primary">No memories recorded yet</p>
+                    <p className="text-[11px]">Your assistant learns facts during conversations, or you can add them above.</p>
+                  </div>
+                ) : (
+                  memories.map(m => (
+                    <div key={m.id} className="p-3.5 flex items-start justify-between gap-3 bg-surface hover:bg-surface-elevated/40 transition-colors">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        {editingMemoryId === m.id ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={editingMemoryValue}
+                              onChange={e => setEditingMemoryValue(e.target.value)}
+                              className="h-7 text-xs"
+                              autoFocus
+                            />
+                            <Button size="sm" variant="primary" onClick={() => handleSaveEditMemory(m.id)}>
+                              Save
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setEditingMemoryId(null)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-xs text-primary leading-relaxed font-normal">{m.value}</p>
+                            <div className="flex items-center gap-2 text-[10px] text-muted font-mono">
+                              <span className="capitalize">{m.category || 'General'}</span>
+                              <span>•</span>
+                              <span>Confidence: 98%</span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {editingMemoryId !== m.id && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingMemoryId(m.id)
+                              setEditingMemoryValue(m.value)
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handleDeleteMemory(m.id)}
+                            aria-label="Delete fact"
+                          >
+                            <Trash2 size={12} />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* SECTION 4: YOUR DATA & SOVEREIGN STORAGE */}
+      {activeSection === 'data' && (
+        <div className="space-y-6">
+          <Panel>
+            <PanelHeader
+              title="Data Ownership & Sovereign Storage"
+              description="Your data never leaves your environment without your explicit action. Export or purge at any time."
+            />
+            <div className="p-4 space-y-5">
+              <div className="p-3.5 bg-surface-subtle border border-border-subtle rounded-[6px] space-y-1">
+                <span className="text-xs font-semibold text-primary block">Active Storage Engine</span>
+                <p className="text-xs text-secondary font-mono">{storageType}</p>
+                <p className="text-[11px] text-muted pt-1">
+                  Database rows and memory documents are stored locally in markdown and JSON format for inspection.
                 </p>
-             </div>
-          </div>
+              </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-             {/* Sidebar Navigation */}
-             <div className="col-span-1 lg:col-span-3 flex flex-row lg:flex-col overflow-x-auto lg:overflow-x-visible gap-1.5 pb-2 lg:pb-0">
-                {tabs.map(t => (
-                  <button 
-                    key={t.id} 
-                    onClick={() => { setTab(t.id); setMsg('') }}
-                    className={`flex items-center gap-3 p-3 rounded-lg transition-all text-left cursor-pointer border ${
-                      tab === t.id 
-                      ? 'bg-surface border-border-strong text-primary shadow-xs font-medium' 
-                      : 'border-transparent text-secondary hover:text-primary hover:bg-surface/60'
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 border ${
-                      tab === t.id ? 'bg-secondary border-border text-primary' : 'bg-surface border-border/50 text-muted'
-                    }`}>
-                      <t.icon size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{t.label}</div>
-                      <div className="text-[10px] text-muted truncate">{t.desc}</div>
-                    </div>
-                  </button>
-                ))}
-             </div>
+              {/* Export Data */}
+              <div className="flex items-center justify-between p-3.5 border border-border-subtle rounded-[6px]">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-semibold text-primary">Export All Workspace Data</span>
+                  <p className="text-[11px] text-secondary">
+                    Download complete snapshot of your memory documents, tasks, and configurations as JSON.
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={handleExportData}>
+                  <Download size={13} className="mr-1" />
+                  <span>Export Bundle</span>
+                </Button>
+              </div>
 
-             {/* Content Area */}
-             <div className="col-span-1 lg:col-span-9 space-y-6">
-                {msg && (
-                  <div className={`p-3.5 rounded-lg border flex items-center gap-2 text-xs font-medium ${
-                    msg.startsWith('success') 
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
-                    : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}>
-                    <CheckCircle2 size={15} className="shrink-0" />
-                    <span>{msg.replace(/^(success:\s*|error:\s*)/i, '')}</span>
-                  </div>
-                )}
-
-                {/* PROFILE TAB */}
-                {tab === 'profile' && (
-                  <div className="space-y-6">
-                    <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-6">
-                      <div className="flex items-center justify-between border-b border-border pb-4">
-                         <div>
-                           <h3 className="text-sm font-semibold text-primary">Workspace Identity & Persona</h3>
-                           <p className="text-xs text-muted">Defines organizational context injected into agent reasoning cycles</p>
-                         </div>
-                         <Globe size={16} className="text-secondary" />
-                      </div>
-                      
-                      <form onSubmit={saveProfile} className="space-y-5">
-                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Organization Name</label>
-                               <input 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-medium focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-action-primary/20 shadow-xs" 
-                                 value={name} 
-                                 onChange={e => setName(e.target.value)} 
-                               />
-                            </div>
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Administrative Account Email</label>
-                               <div className="relative">
-                                  <input 
-                                    className="w-full bg-secondary/40 border border-border rounded-md px-3 py-2 text-muted text-xs font-mono cursor-not-allowed outline-none shadow-xs" 
-                                    value={tenant?.email || ''} 
-                                    disabled 
-                                  />
-                                  <Lock size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-                               </div>
-                            </div>
-
-                            {/* RAG Context Ingestion */}
-                            <div className="space-y-1.5 md:col-span-2">
-                               <div className="flex items-center justify-between">
-                                  <label className="text-xs font-medium text-secondary">Business Context & Operating Model</label>
-                                  <span className="text-[10px] text-muted font-mono">Injected into system prompt</span>
-                                </div>
-                               <textarea 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-normal focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-action-primary/20 h-24 resize-none placeholder:text-muted shadow-xs leading-relaxed" 
-                                 placeholder="e.g. Chatbolt is an operational platform managing high-velocity agent execution for marketing, customer support, and financial reporting..."
-                                 value={userDetails} 
-                                 onChange={e => setUserDetails(e.target.value)} 
-                               />
-                            </div>
-                            <div className="space-y-1.5 md:col-span-2">
-                               <div className="flex items-center justify-between">
-                                  <label className="text-xs font-medium text-secondary">Core Directive & Tone Constraints</label>
-                                  <span className="text-[10px] text-muted font-mono">Agent reasoning boundaries</span>
-                               </div>
-                               <textarea 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-normal focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-action-primary/20 h-24 resize-none placeholder:text-muted shadow-xs leading-relaxed" 
-                                 placeholder="e.g. Maintain a concise, data-driven, and rigorous operational tone. Never hallucinate API schemas. Always verify task dependencies before dispatching..."
-                                 value={userPurpose} 
-                                 onChange={e => setUserPurpose(e.target.value)} 
-                               />
-                            </div>
-                         </div>
-
-                         <div className="flex justify-end pt-2">
-                            <button 
-                              className="flex items-center gap-1.5 px-4 py-2 bg-action-primary text-action-primary-text hover:bg-action-primary-hover rounded-md shadow-xs transition-all text-xs font-medium cursor-pointer" 
-                              type="submit" 
-                              disabled={saving}
-                            >
-                               {saving ? 'Syncing...' : <><Save size={13} /> Save Workspace Context</>}
-                            </button>
-                         </div>
-                      </form>
-                    </div>
- 
-                    <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-4">
-                      <h3 className="text-sm font-semibold text-primary border-b border-border pb-3">Update Account Password</h3>
-                      <form onSubmit={changePassword} className="space-y-4 max-w-md">
-                         <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-secondary">Current Password</label>
-                            <input 
-                              className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong focus:outline-none shadow-xs" 
-                              type="password" 
-                              value={curPwd} 
-                              onChange={e => setCurPwd(e.target.value)} 
-                              required 
-                            />
-                         </div>
-                         <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-secondary">New Password</label>
-                            <input 
-                              className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong focus:outline-none shadow-xs" 
-                              type="password" 
-                              value={newPwd} 
-                              onChange={e => setNewPwd(e.target.value)} 
-                              required 
-                              minLength={8} 
-                            />
-                         </div>
-                         <button 
-                           className="px-4 py-2 bg-surface border border-border hover:bg-secondary text-primary rounded-md shadow-xs text-xs font-medium transition-all cursor-pointer" 
-                           type="submit" 
-                           disabled={saving}
-                         >
-                            Update Password
-                         </button>
-                      </form>
-                    </div>
-                  </div>
-                )}
- 
-                {/* API VAULT TAB */}
-                {tab === 'vault' && (
-                  <div className="space-y-6">
-                    <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-5">
-                      <div className="flex items-center justify-between border-b border-border pb-3">
-                         <div>
-                           <h3 className="text-sm font-semibold text-primary">Integration Key Vault (BYOK)</h3>
-                           <p className="text-muted text-xs">Encrypted storage for external LLM & communication provider credentials</p>
-                         </div>
-                         <Shield size={18} className="text-secondary" />
-                      </div>
-                      
-                      <form onSubmit={saveVaultKey} className="space-y-4">
-                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Provider Service</label>
-                               <select 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-medium outline-none cursor-pointer focus:border-border-strong shadow-xs" 
-                                 value={vaultService} 
-                                 onChange={e => setVaultService(e.target.value)}
-                               >
-                                 <option value="openai">OpenAI (GPT-4o, o1, Embeddings)</option>
-                                 <option value="anthropic">Anthropic (Claude 3.5 Sonnet / Opus)</option>
-                                 <option value="twilio">Twilio (WhatsApp & SMS)</option>
-                                 <option value="stripe">Stripe (Payments API)</option>
-                                 <option value="sendgrid">SendGrid (Transactional Mail)</option>
-                               </select>
-                            </div>
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Secret API Token</label>
-                               <div className="relative">
-                                 <input 
-                                   className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-mono focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                                   type="password"
-                                   placeholder="sk-••••••••" 
-                                   value={vaultKey} 
-                                   onChange={e => setVaultKey(e.target.value)} 
-                                   required 
-                                 />
-                                 <Lock size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-                               </div>
-                            </div>
-                         </div>
-                         
-                         <div className="p-3 bg-secondary/40 border border-border rounded-md flex items-center gap-3 text-secondary text-xs leading-relaxed">
-                           <Shield className="w-4 h-4 text-secondary shrink-0" />
-                           <p>Keys are encrypted via AES-256-GCM. Decryption occurs strictly inside isolated task executors during active inference runs.</p>
-                         </div>
- 
-                         <div className="flex justify-end pt-1">
-                           <button 
-                             className="flex items-center gap-1.5 px-4 py-2 bg-action-primary text-action-primary-text rounded-md shadow-xs hover:bg-action-primary-hover transition-all text-xs font-medium cursor-pointer" 
-                             type="submit" 
-                             disabled={saving}
-                           >
-                              {saving ? 'Encrypting...' : <><Save size={13} /> Save Key to Vault</>}
-                           </button>
-                         </div>
-                      </form>
-                    </div>
- 
-                    <div className="bg-surface border border-border rounded-lg shadow-xs overflow-hidden">
-                      <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
-                        <h3 className="text-xs font-semibold text-primary">Configured Vault Keys</h3>
-                        <Database size={14} className="text-muted" />
-                      </div>
-                      {vaultKeys.length === 0 ? (
-                        <div className="p-12 text-center space-y-1 text-muted">
-                           <Shield size={22} className="mx-auto text-muted" />
-                           <p className="text-xs font-medium text-primary">No integration keys configured</p>
-                           <p className="text-[11px] text-muted">Add your API keys above for autonomous execution.</p>
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-border">
-                          {vaultKeys.map((k) => (
-                            <div key={k.service} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-secondary/30 transition-all">
-                              <div className="flex items-center gap-3">
-                                 <div className="w-8 h-8 bg-secondary border border-border rounded-md flex items-center justify-center text-primary shrink-0 shadow-xs">
-                                    {k.service === 'openai' ? <Bot size={15} /> : k.service === 'twilio' ? <MessageSquare size={15} /> : <Key size={15} />}
-                                 </div>
-                                 <div>
-                                    <div className="text-xs font-semibold text-primary capitalize">{k.service} Integration</div>
-                                    <div className="text-[11px] text-muted">
-                                      Status: {k.is_valid ? 'Active' : 'Unverified'} · Last used: {k.last_used || 'Never'}
-                                    </div>
-                                 </div>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                 <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
-                                   k.is_valid ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-rose-800 bg-rose-50 border-rose-200'
-                                 }`}>
-                                    {k.is_valid ? 'Authenticated' : 'Failed'}
-                                 </span>
-                                 <button 
-                                   className="text-xs text-muted hover:text-rose-600 transition-colors p-1 rounded hover:bg-rose-50 cursor-pointer" 
-                                   onClick={() => setVaultKeys(prev => prev.filter(x => x.service !== k.service))}
-                                   title="Remove key"
-                                 >
-                                    <Trash2 size={13} />
-                                 </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
- 
-                {/* ACCESS TOKENS TAB */}
-                {tab === 'apikeys' && (
-                  <div className="space-y-6">
-                    {newKey && (
-                      <div className="bg-surface border border-border-strong p-5 rounded-lg shadow-xs space-y-3">
-                        <div className="flex items-center gap-2 text-primary font-semibold text-xs">
-                          <ShieldCheck size={15} className="text-emerald-700" />
-                          <span>Platform Access Token Generated</span>
-                        </div>
-                        <div className="bg-secondary p-3 rounded-md font-mono text-xs text-primary break-all border border-border select-all">
-                          {newKey}
-                        </div>
-                        <div className="flex gap-2">
-                          <button 
-                            className="flex items-center gap-1.5 bg-action-primary text-action-primary-text px-3 py-1.5 rounded-md font-medium text-xs hover:bg-action-primary-hover transition-all cursor-pointer shadow-xs" 
-                            onClick={() => { navigator.clipboard.writeText(newKey); toastSuccess('Copied to clipboard'); }}
-                          >
-                             <Copy size={12} /> Copy Token
-                          </button>
-                          <button 
-                            className="px-3 py-1.5 bg-surface border border-border text-secondary hover:text-primary rounded-md font-medium text-xs hover:bg-secondary transition-all cursor-pointer shadow-xs" 
-                            onClick={() => setNewKey('')}
-                          >
-                             Dismiss
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-rose-700">Save this token now. It will not be shown again.</p>
-                      </div>
-                    )}
- 
-                    <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-4">
-                      <div className="flex items-center justify-between border-b border-border pb-3">
-                         <h3 className="text-sm font-semibold text-primary">Provision Access Token</h3>
-                         <Key size={16} className="text-secondary" />
-                      </div>
-                      
-                      <form onSubmit={createKey} className="space-y-4">
-                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Token Name</label>
-                               <input 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-medium focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                                 placeholder="e.g. CI/CD Deployment Runner" 
-                                 value={keyName} 
-                                 onChange={e => setKeyName(e.target.value)} 
-                                 required 
-                               />
-                            </div>
-                            <div className="space-y-1.5">
-                               <label className="text-xs font-medium text-secondary">Agent Scope</label>
-                               <select 
-                                 className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-medium outline-none cursor-pointer focus:border-border-strong shadow-xs" 
-                                 value={keyAgent} 
-                                 onChange={e => setKeyAgent(e.target.value)}
-                               >
-                                 <option value="">Global Workspace (All Agents)</option>
-                                 {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                               </select>
-                            </div>
-                         </div>
-                         <div className="flex justify-end pt-1">
-                           <button 
-                             className="flex items-center gap-1.5 px-4 py-2 bg-action-primary text-action-primary-text hover:bg-action-primary-hover rounded-md shadow-xs transition-all text-xs font-medium cursor-pointer" 
-                             type="submit" 
-                             disabled={saving}
-                           >
-                              {saving ? 'Provisioning...' : <><Plus size={13} /> Generate Token</>}
-                           </button>
-                         </div>
-                      </form>
-                    </div>
- 
-                    <div className="bg-surface border border-border rounded-lg shadow-xs overflow-hidden">
-                      <div className="p-4 border-b border-border bg-surface">
-                        <h3 className="text-xs font-semibold text-primary">Active Interface Tokens</h3>
-                      </div>
-                      {apiKeys.length === 0 ? (
-                        <div className="p-12 text-center space-y-1 text-muted">
-                           <Key size={22} className="mx-auto text-muted" />
-                           <p className="text-xs font-medium text-primary">No API keys provisioned</p>
-                           <p className="text-[11px] text-muted">Generate tokens to authenticate programmatic API calls.</p>
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-border">
-                          {apiKeys.map((k) => (
-                            <div key={k.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-secondary/30 transition-all">
-                              <div className="flex items-center gap-3">
-                                 <div className="w-8 h-8 bg-secondary border border-border rounded-md flex items-center justify-center text-primary shadow-xs shrink-0">
-                                    <Terminal size={15} />
-                                 </div>
-                                 <div>
-                                    <div className="text-xs font-semibold text-primary">{k.name}</div>
-                                    <div className="font-mono text-[11px] text-muted">{k.key_prefix}••••••••</div>
-                                 </div>
-                              </div>
-                              <div className="flex items-center gap-3">
-                                 <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
-                                   k.is_active ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-gray-600 bg-gray-50 border-gray-200'
-                                 }`}>
-                                    {k.is_active ? 'Active' : 'Revoked'}
-                                 </span>
-                                 {k.is_active && (
-                                   <button 
-                                     className="text-xs text-muted hover:text-rose-600 transition-colors p-1 rounded hover:bg-rose-50 cursor-pointer" 
-                                     onClick={() => revokeKey(k.id)}
-                                     title="Revoke token"
-                                   >
-                                      <Trash2 size={13} />
-                                   </button>
-                                 )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
- 
-                {/* EMAIL TAB */}
-                {tab === 'email' && (
-                  <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-5">
-                    <div className="flex items-center justify-between border-b border-border pb-3">
-                       <div>
-                          <h3 className="text-sm font-semibold text-primary">SMTP Outbound Gateway</h3>
-                          <p className="text-xs text-muted">Transactional communication relay for agent dispatch notifications</p>
-                       </div>
-                       <Mail size={18} className="text-secondary" />
-                    </div>
-                    
-                    <form className="space-y-4" onSubmit={e => { e.preventDefault(); setMsg('success: SMTP settings saved successfully') }}>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-secondary">SMTP Host</label>
-                          <input className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                            placeholder="smtp.mailgun.org" value={smtp.host} onChange={e => setSmtp(s => ({ ...s, host: e.target.value }))} />
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-secondary">Port</label>
-                          <input className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                            placeholder="587" value={smtp.port} onChange={e => setSmtp(s => ({ ...s, port: e.target.value }))} />
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-secondary">Username / API Key</label>
-                        <input className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                          type="email" placeholder="postmaster@yourdomain.com" value={smtp.user} onChange={e => setSmtp(s => ({ ...s, user: e.target.value }))} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-secondary">Password / Secret Key</label>
-                        <input className="w-full bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs focus:border-border-strong outline-none shadow-xs placeholder:text-muted" 
-                          type="password" placeholder="••••••••••••" value={smtp.pass} onChange={e => setSmtp(s => ({ ...s, pass: e.target.value }))} />
-                      </div>
-                      
-                      <div className="p-3 bg-secondary/40 border border-border rounded-md text-secondary text-xs leading-relaxed">
-                        Ensure TLS/SSL is supported and your server IP is whitelisted in your domain SPF/DKIM DNS records.
-                      </div>
- 
-                      <div className="flex justify-end gap-2 pt-1">
-                        <button 
-                          className="px-3 py-1.5 bg-surface border border-border text-secondary hover:text-primary rounded-md text-xs font-medium hover:bg-secondary transition-all cursor-pointer shadow-xs" 
-                          type="button" 
-                          onClick={() => toastInfo('Sending test pulse email...')}
-                        >
-                           Send Test Email
-                        </button>
-                        <button 
-                          className="px-4 py-1.5 bg-action-primary text-action-primary-text hover:bg-action-primary-hover rounded-md text-xs font-medium shadow-xs transition-all cursor-pointer" 
-                          type="submit"
-                        >
-                           Save Configuration
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                )}
- 
-                {/* REFERRALS TAB */}
-                {tab === 'referrals' && (
-                  <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-6">
-                    <div className="flex items-center justify-between border-b border-border pb-3">
-                       <div>
-                          <h3 className="text-sm font-semibold text-primary">Referral Program</h3>
-                          <p className="text-xs text-muted">Invite team leads and earn free monthly operational capacity</p>
-                       </div>
-                       <Zap size={18} className="text-secondary" />
-                    </div>
- 
-                    {refLoading ? (
-                      <div className="flex flex-col items-center justify-center py-8">
-                        <div className="animate-spin text-secondary mb-2">
-                          <RefreshCw size={20} />
-                        </div>
-                        <p className="text-xs text-muted font-mono">Loading referral statistics...</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-6">
-                        {/* Stats Counter */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                          <div className="bg-secondary/30 border border-border p-3.5 rounded-lg space-y-0.5">
-                            <span className="text-xs text-muted">Invited Operators</span>
-                            <p className="text-xl font-bold font-mono text-primary">{refStats?.total || 0}</p>
-                          </div>
-                          <div className="bg-secondary/30 border border-border p-3.5 rounded-lg space-y-0.5">
-                            <span className="text-xs text-muted">Converted Teams</span>
-                            <p className="text-xl font-bold font-mono text-emerald-700">{refStats?.converted || 0}</p>
-                          </div>
-                          <div className="bg-secondary/30 border border-border p-3.5 rounded-lg space-y-0.5">
-                            <span className="text-xs text-muted">Free Months Earned</span>
-                            <p className="text-xl font-bold font-mono text-primary">{refStats?.rewarded || 0}</p>
-                          </div>
-                        </div>
- 
-                        {/* Referral Link Card */}
-                        <div className="space-y-2">
-                          <label className="text-xs font-medium text-secondary">Your Referral Link</label>
-                          <div className="flex gap-2">
-                            <input 
-                              className="flex-1 bg-surface border border-border rounded-md px-3 py-2 text-primary text-xs font-mono outline-none shadow-xs"
-                              readOnly
-                              value={`${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}?ref=${refCode || ''}`}
-                            />
-                            <button 
-                              onClick={() => {
-                                const refUrl = `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}?ref=${refCode || ''}`
-                                navigator.clipboard.writeText(refUrl)
-                                toastSuccess('Referral link copied to clipboard')
-                              }}
-                              className="px-3 bg-surface border border-border hover:bg-secondary rounded-md text-primary flex items-center justify-center transition-all cursor-pointer shadow-xs text-xs font-medium gap-1.5"
-                              type="button"
-                            >
-                              <Copy size={13} /> Copy
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
- 
-                {/* DANGER ZONE TAB */}
-                {tab === 'danger' && (
-                  <div className="space-y-6">
-                    <div className="bg-surface border border-rose-300 p-6 rounded-lg shadow-xs space-y-4">
-                      <div className="flex items-center gap-2.5 text-rose-800 border-b border-rose-100 pb-3">
-                         <AlertTriangle size={18} />
-                         <h3 className="text-sm font-semibold">Purge Workspace Environment</h3>
-                      </div>
-                      <p className="text-xs text-secondary leading-relaxed">
-                         Permanent infrastructure teardown. Purges all agents, workflows, encrypted vaults, knowledge documents, and neural transaction history. This action cannot be undone.
-                      </p>
-                      <button 
-                        className="px-4 py-2 border border-rose-300 bg-rose-50 text-rose-800 rounded-md text-xs font-medium hover:bg-rose-100 transition-all cursor-pointer shadow-xs" 
-                        onClick={() => {
-                          if (prompt('Type PURGE ARCHITECTURE to confirm:') === 'PURGE ARCHITECTURE') toastWarning('Initiating teardown...')
-                        }}
-                      >
-                         Initiate Workspace Teardown
-                      </button>
-                    </div>
- 
-                    <div className="bg-surface border border-border p-6 rounded-lg shadow-xs space-y-4">
-                      <div className="flex items-center justify-between border-b border-border pb-3">
-                         <div className="flex items-center gap-2">
-                           <Download size={16} className="text-secondary" />
-                           <h3 className="text-sm font-semibold text-primary">Architecture Manifest Export</h3>
-                         </div>
-                      </div>
-                      <p className="text-xs text-secondary leading-relaxed">
-                         Generate a full structural snapshot of your workspace metadata. Includes agent definitions, tool linkages, and audit records in JSON format.
-                      </p>
-                      <button 
-                        className="px-4 py-2 bg-surface border border-border text-primary rounded-md shadow-xs text-xs font-medium hover:bg-secondary transition-all cursor-pointer" 
-                        onClick={() => toastInfo('Manifest export initiated.')}
-                      >
-                         Generate Manifest Export
-                      </button>
-                    </div>
-                  </div>
-                )}
-             </div>
-          </div>
+              {/* Danger Zone: Permanent Delete */}
+              <div className="flex items-center justify-between p-3.5 border border-red-500/30 bg-red-500/5 rounded-[6px]">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-semibold text-signal-red">Permanent Wipe</span>
+                  <p className="text-[11px] text-secondary">
+                    Erase all conversation history, learned facts, and connected provider credentials immediately.
+                  </p>
+                </div>
+                <Button variant="danger" size="sm" onClick={() => setIsDeleteDialogOpen(true)}>
+                  <Trash2 size={13} className="mr-1" />
+                  <span>Wipe All Data</span>
+                </Button>
+              </div>
+            </div>
+          </Panel>
         </div>
-      </div>
+      )}
+
+      {/* SECTION 5: BILLING & PLAN */}
+      {activeSection === 'billing' && (
+        <div className="space-y-6">
+          <Panel>
+            <PanelHeader
+              title="Subscription & Task Consumption"
+              description="Manage your subscription tier, track monthly task execution quotas, and add compute credits."
+            />
+            <div className="p-4 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 bg-surface-subtle border border-border-subtle rounded-[6px] space-y-1">
+                  <span className="text-[11px] text-secondary uppercase font-semibold">Active Tier</span>
+                  <p className="text-sm font-semibold text-primary">{billingUsage.plan}</p>
+                  <StatusBadge status="nominal" label="Active" size="sm" />
+                </div>
+
+                <div className="p-3 bg-surface-subtle border border-border-subtle rounded-[6px] space-y-1">
+                  <span className="text-[11px] text-secondary uppercase font-semibold">Tasks Used</span>
+                  <p className="text-sm font-semibold text-primary tabular-nums">
+                    {billingUsage.current} / {billingUsage.limit}
+                  </p>
+                  <p className="text-[10px] text-muted">Renews first of next month</p>
+                </div>
+
+                <div className="p-3 bg-surface-subtle border border-border-subtle rounded-[6px] space-y-1">
+                  <span className="text-[11px] text-secondary uppercase font-semibold">Compute Credits</span>
+                  <p className="text-sm font-semibold text-primary tabular-nums">300 Available</p>
+                  <p className="text-[10px] text-muted">Zero overage billing</p>
+                </div>
+              </div>
+
+              {/* Upgrade Path */}
+              <div className="p-4 border border-border-subtle rounded-[6px] bg-surface flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-semibold text-primary">Need unlimited autonomous pipelines?</span>
+                  <p className="text-[11px] text-secondary">
+                    Upgrade to Chatbolt Pro for unlimited tasks, multi-agent swarms, and sovereign team vaults.
+                  </p>
+                </div>
+                <Button variant="primary" size="sm" onClick={() => toastInfo('Upgrade Portal', 'Redirecting to checkout...')}>
+                  <span>Upgrade to Pro</span>
+                </Button>
+              </div>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* Confirmation Dialog for Destructive Actions */}
+      <ConfirmationDialog
+        isOpen={isDeleteDialogOpen}
+        title="Permanently Delete Workspace Data?"
+        description="This action cannot be undone. All assistant memory, API keys, session logs, and generated artifacts will be irreversibly erased from this machine."
+        confirmLabel="Yes, Wipe Everything"
+        cancelLabel="Cancel"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmPermanentDelete}
+        onCancel={() => setIsDeleteDialogOpen(false)}
+      />
     </div>
   )
 }

@@ -27,6 +27,18 @@ export const DataTableHeader: React.FC<React.HTMLAttributes<HTMLTableSectionElem
   )
 }
 
+export const DataTableBody: React.FC<React.HTMLAttributes<HTMLTableSectionElement>> = ({
+  className,
+  children,
+  ...props
+}) => {
+  return (
+    <tbody className={cn('divide-y divide-border-subtle bg-surface', className)} {...props}>
+      {children}
+    </tbody>
+  )
+}
+
 export const DataTableRow: React.FC<React.HTMLAttributes<HTMLTableRowElement>> = ({
   className,
   children,

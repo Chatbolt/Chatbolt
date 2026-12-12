@@ -10,7 +10,7 @@
       "credits_remaining": "GREATEST(credits_remaining - $1, 0)",
       "credits_monthly": 10000,
       "is_active": true,
-      "updated_at": "2026-09-28T08:44:41.634Z"
+      "updated_at": "2026-11-12T12:06:36.376Z"
     },
     {
       "id": "tenant-test-pro-1789844018516",
@@ -995,6 +995,20 @@
       "credits_monthly": "10000",
       "is_active": true,
       "updated_at": "2026-09-28T08:42:26.895Z"
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "Tenant Alpha Corp",
+      "email": "tenant-a@chatbolt.ai",
+      "plan": "pro",
+      "is_active": true
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "Tenant Beta Ltd",
+      "email": "tenant-b@chatbolt.ai",
+      "plan": "pro",
+      "is_active": true
     }
   ],
   "workflows": [
@@ -1006,7 +1020,7 @@
       "original_prompt": "Research AI and write a report",
       "type": "research",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
-      "updated_at": "2026-09-28T08:45:15.804Z"
+      "updated_at": "2026-11-13T06:14:50.011Z"
     },
     {
       "id": "d96cb8ab-6b07-431e-96dd-0160630ca4dd",
@@ -1016,7 +1030,7 @@
       "original_prompt": "Research AI and write a report",
       "type": "research",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
-      "updated_at": "2026-09-28T08:45:15.804Z"
+      "updated_at": "2026-11-13T06:14:50.011Z"
     },
     {
       "id": "team_1789803334979_meslq",
@@ -2421,7 +2435,27 @@
       "original_prompt": "Filter failed items from this sales CSV and email a summary report",
       "type": "sequential",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
-      "updated_at": "2026-09-28T08:45:15.804Z"
+      "updated_at": "2026-11-13T06:14:50.011Z"
+    },
+    {
+      "id": "adf9735d-5330-4f66-bdbf-dbd515b7b66b",
+      "created_at": "2026-11-11T19:20:51.564Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "name": "Sequential Task Execution",
+      "original_prompt": "create me an Mail to forward to an founder",
+      "type": "sequential",
+      "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
+      "updated_at": "2026-11-13T06:14:50.011Z"
+    },
+    {
+      "id": "fe682f61-9546-427c-b288-82560164c055",
+      "created_at": "2026-11-12T12:06:28.027Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "name": "Sequential Task Execution",
+      "original_prompt": "Draft an outreach email to a venture founder regarding our seed round",
+      "type": "sequential",
+      "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
+      "updated_at": "2026-11-13T06:14:50.011Z"
     }
   ],
   "workflow_agents": [
@@ -9423,6 +9457,60 @@
       "description": "Synthesize outcomes and write report",
       "system_prompt": "Take the research and outline the final summary.",
       "config": "{\"model\":\"meta/llama-3.1-8b-instruct\",\"temperature\":0.3,\"max_tokens\":2000,\"tools_needed\":[]}"
+    },
+    {
+      "id": "55831b99-904f-4fad-8f1d-bfe06d7cbdb2",
+      "created_at": "2026-11-11T19:20:51.775Z",
+      "workflow_id": "adf9735d-5330-4f66-bdbf-dbd515b7b66b",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "position": 1,
+      "name": "Research Analysis",
+      "role": "researcher",
+      "description": "Crawl relevant sources",
+      "system_prompt": "You are a researcher analyst. Extract facts related to: \"create me an Mail to forward to an founder\".",
+      "config": "{\"model\":\"meta/llama-3.1-8b-instruct\",\"temperature\":0.3,\"max_tokens\":2000,\"tools_needed\":[\"web_search\"]}",
+      "last_output": "{\"success\":false,\"data\":null,\"summary\":\"Failed during reasoning loop\",\"output_type\":\"error\",\"confidence\":0,\"error\":\"403 status code (no body)\",\"metadata\":{\"duration_ms\":1317,\"tokens_used\":0,\"tools_used\":[],\"retries\":0}}",
+      "status": "idle",
+      "updated_at": "2026-11-11T19:20:59.184Z"
+    },
+    {
+      "id": "b79c421d-f07d-43c0-bce1-06a97349c819",
+      "created_at": "2026-11-11T19:20:51.907Z",
+      "workflow_id": "adf9735d-5330-4f66-bdbf-dbd515b7b66b",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "position": 2,
+      "name": "Outcome Drafting",
+      "role": "writer",
+      "description": "Synthesize outcomes and write report",
+      "system_prompt": "Take the research and outline the final summary.",
+      "config": "{\"model\":\"meta/llama-3.1-8b-instruct\",\"temperature\":0.3,\"max_tokens\":2000,\"tools_needed\":[]}"
+    },
+    {
+      "id": "7bfab894-0b8a-483f-8142-f84aef67091f",
+      "created_at": "2026-11-12T12:06:28.125Z",
+      "workflow_id": "fe682f61-9546-427c-b288-82560164c055",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "position": 1,
+      "name": "Research Analysis",
+      "role": "researcher",
+      "description": "Crawl relevant sources",
+      "system_prompt": "You are a researcher analyst. Extract facts related to: \"Draft an outreach email to a venture founder regarding our seed round\".",
+      "config": "{\"model\":\"meta/llama-3.1-8b-instruct\",\"temperature\":0.3,\"max_tokens\":2000,\"tools_needed\":[\"web_search\"]}",
+      "last_output": "{\"success\":false,\"data\":null,\"summary\":\"Failed during reasoning loop\",\"output_type\":\"error\",\"confidence\":0,\"error\":\"403 status code (no body)\",\"metadata\":{\"duration_ms\":1337,\"tokens_used\":0,\"tools_used\":[],\"retries\":0}}",
+      "status": "idle",
+      "updated_at": "2026-11-12T12:06:35.491Z"
+    },
+    {
+      "id": "6c8ebde8-7287-4160-a929-8c4feb7cf760",
+      "created_at": "2026-11-12T12:06:28.236Z",
+      "workflow_id": "fe682f61-9546-427c-b288-82560164c055",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "position": 2,
+      "name": "Outcome Drafting",
+      "role": "writer",
+      "description": "Synthesize outcomes and write report",
+      "system_prompt": "Take the research and outline the final summary.",
+      "config": "{\"model\":\"meta/llama-3.1-8b-instruct\",\"temperature\":0.3,\"max_tokens\":2000,\"tools_needed\":[]}"
     }
   ],
   "workflow_runs": [
@@ -9434,7 +9522,7 @@
       "input_data": "{\"topic\":\"latest AI tools 2025\"}",
       "status": "failed",
       "error_message": "Illegal state transition from RETRYING to PLANNING for run 6d0979dc-1f80-427a-907a-74b3eee8796c",
-      "updated_at": "2026-09-28T08:45:16.217Z",
+      "updated_at": "2026-11-13T06:14:50.460Z",
       "completed_at": "2026-09-28T08:25:41.578Z",
       "duration_ms": "EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856"
@@ -9447,7 +9535,7 @@
       "input_data": "{\"topic\":\"latest AI tools 2025\"}",
       "status": "failed",
       "error_message": "Illegal state transition from RETRYING to PLANNING for run 72b5abee-ca01-4515-a235-cff7e96b6ca1",
-      "updated_at": "2026-09-28T08:45:16.217Z",
+      "updated_at": "2026-11-13T06:14:50.460Z",
       "completed_at": "2026-09-28T08:26:05.465Z",
       "duration_ms": "EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856"
@@ -10147,9 +10235,41 @@
       "started_at": "2026-09-28T08:44:24.552Z",
       "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
       "task_type": "email",
-      "updated_at": "2026-09-28T08:45:16.217Z",
+      "updated_at": "2026-11-13T06:14:50.460Z",
       "credits_used": 1.000317,
       "completed_at": "2026-09-28T08:44:40.727Z",
+      "duration_ms": "EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000",
+      "error_message": "Execution halted: Agent \"Research Analysis\" failed to complete successfully."
+    },
+    {
+      "id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "created_at": "2026-11-11T19:20:52.103Z",
+      "workflow_id": "adf9735d-5330-4f66-bdbf-dbd515b7b66b",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "input_data": "{}",
+      "status": "failed",
+      "started_at": "2026-11-11T19:20:52.103Z",
+      "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
+      "task_type": "web",
+      "updated_at": "2026-11-13T06:14:50.460Z",
+      "credits_used": 1.000132,
+      "completed_at": "2026-11-11T19:20:59.704Z",
+      "duration_ms": "EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000",
+      "error_message": "Execution halted: Agent \"Research Analysis\" failed to complete successfully."
+    },
+    {
+      "id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "created_at": "2026-11-12T12:06:28.437Z",
+      "workflow_id": "fe682f61-9546-427c-b288-82560164c055",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "input_data": "{\"mode\":\"assistant\"}",
+      "status": "failed",
+      "started_at": "2026-11-12T12:06:28.437Z",
+      "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
+      "task_type": "email",
+      "updated_at": "2026-11-13T06:14:50.460Z",
+      "credits_used": 1.000134,
+      "completed_at": "2026-11-12T12:06:36.041Z",
       "duration_ms": "EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000",
       "error_message": "Execution halted: Agent \"Research Analysis\" failed to complete successfully."
     }
@@ -10169,6 +10289,36 @@
       "output_data": "{\"success\":false,\"data\":null,\"summary\":\"Failed during reasoning loop\",\"output_type\":\"error\",\"confidence\":0,\"error\":\"403 status code (no body)\",\"metadata\":{\"duration_ms\":3169,\"tokens_used\":0,\"tools_used\":[],\"retries\":0}}",
       "duration_ms": 3169,
       "completed_at": "2026-09-28T08:44:39.157Z"
+    },
+    {
+      "id": "163e4a8a-9e61-4f3b-84ca-bc4104d7b608",
+      "created_at": "2026-11-11T19:20:56.998Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "agent_id": "55831b99-904f-4fad-8f1d-bfe06d7cbdb2",
+      "step_number": 1,
+      "status": "failed",
+      "input_data": "input_data || jsonb_build_object('cost', $1::numeric, 'prompt_tokens', $2::int, 'completion_tokens', $3::int)",
+      "started_at": "2026-11-11T19:20:56.998Z",
+      "api_calls": 1,
+      "updated_at": "2026-11-11T19:20:59.054Z",
+      "output_data": "{\"success\":false,\"data\":null,\"summary\":\"Failed during reasoning loop\",\"output_type\":\"error\",\"confidence\":0,\"error\":\"403 status code (no body)\",\"metadata\":{\"duration_ms\":1317,\"tokens_used\":0,\"tools_used\":[],\"retries\":0}}",
+      "duration_ms": 1317,
+      "completed_at": "2026-11-11T19:20:59.054Z"
+    },
+    {
+      "id": "1212caa1-8235-4126-bf83-f9c708388777",
+      "created_at": "2026-11-12T12:06:33.121Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "agent_id": "7bfab894-0b8a-483f-8142-f84aef67091f",
+      "step_number": 1,
+      "status": "failed",
+      "input_data": "input_data || jsonb_build_object('cost', $1::numeric, 'prompt_tokens', $2::int, 'completion_tokens', $3::int)",
+      "started_at": "2026-11-12T12:06:33.121Z",
+      "api_calls": 1,
+      "updated_at": "2026-11-12T12:06:35.384Z",
+      "output_data": "{\"success\":false,\"data\":null,\"summary\":\"Failed during reasoning loop\",\"output_type\":\"error\",\"confidence\":0,\"error\":\"403 status code (no body)\",\"metadata\":{\"duration_ms\":1337,\"tokens_used\":0,\"tools_used\":[],\"retries\":0}}",
+      "duration_ms": 1337,
+      "completed_at": "2026-11-12T12:06:35.384Z"
     }
   ],
   "agent_heartbeats": [
@@ -10180,6 +10330,24 @@
       "current_task_id": "579a4ee9-10cb-43ab-8471-9da3fe53eab8",
       "last_seen": "2026-09-28T08:44:38.490Z",
       "updated_at": "2026-09-28T08:44:38.902Z"
+    },
+    {
+      "id": "ff184a45-a0d1-4db0-ba2b-8c4b4ca403ed",
+      "created_at": "2026-11-11T19:20:58.808Z",
+      "agent_id": "55831b99-904f-4fad-8f1d-bfe06d7cbdb2",
+      "status": "blocked",
+      "current_task_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "last_seen": "2026-11-11T19:20:58.808Z",
+      "updated_at": "2026-11-11T19:20:58.951Z"
+    },
+    {
+      "id": "41fa71b0-ca2c-4503-8449-020d96223bcc",
+      "created_at": "2026-11-12T12:06:35.096Z",
+      "agent_id": "7bfab894-0b8a-483f-8142-f84aef67091f",
+      "status": "blocked",
+      "current_task_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "last_seen": "2026-11-12T12:06:35.096Z",
+      "updated_at": "2026-11-12T12:06:35.266Z"
     }
   ],
   "memory_entities": [
@@ -10191,6 +10359,24 @@
       "name": "Autonomous Outcome Execution",
       "description": "Optimize and achieve: \"Filter failed items from this sales CSV and email a summary report\"",
       "metadata": "{\"goal_id\":\"65d15b52-58ee-4c7f-9c6f-ab842d31090a\",\"milestones\":[{\"id\":\"m1\",\"title\":\"Task Execution\",\"description\":\"Decompose and run execution steps\",\"status\":\"pending\"},{\"id\":\"m2\",\"title\":\"Outcome Verification\",\"description\":\"Validate result structure and quality\",\"status\":\"pending\",\"depends_on\":[\"m1\"]}]}"
+    },
+    {
+      "id": "23e0bb84-84c3-4f03-96b5-4e2af594381f",
+      "created_at": "2026-11-11T19:20:55.389Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "entity_type": "Goal",
+      "name": "Autonomous Outcome Execution",
+      "description": "Optimize and achieve: \"create me an Mail to forward to an founder\"",
+      "metadata": "{\"goal_id\":\"b384a8ed-3fe1-4194-b53b-00157fa063f5\",\"milestones\":[{\"id\":\"m1\",\"title\":\"Task Execution\",\"description\":\"Decompose and run execution steps\",\"status\":\"pending\"},{\"id\":\"m2\",\"title\":\"Outcome Verification\",\"description\":\"Validate result structure and quality\",\"status\":\"pending\",\"depends_on\":[\"m1\"]}]}"
+    },
+    {
+      "id": "084a5fe7-be37-48b2-b287-5107441b03dd",
+      "created_at": "2026-11-12T12:06:31.427Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "entity_type": "Goal",
+      "name": "Autonomous Outcome Execution",
+      "description": "Optimize and achieve: \"Draft an outreach email to a venture founder regarding our seed round\"",
+      "metadata": "{\"goal_id\":\"b3e65ee4-3ad2-4256-b69f-92efe635d2d8\",\"milestones\":[{\"id\":\"m1\",\"title\":\"Task Execution\",\"description\":\"Decompose and run execution steps\",\"status\":\"pending\"},{\"id\":\"m2\",\"title\":\"Outcome Verification\",\"description\":\"Validate result structure and quality\",\"status\":\"pending\",\"depends_on\":[\"m1\"]}]}"
     }
   ],
   "memory_relationships": [],
@@ -10202,6 +10388,26 @@
       "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
       "title": "Autonomous Outcome Execution",
       "description": "Optimize and achieve: \"Filter failed items from this sales CSV and email a summary report\"",
+      "target_metrics": "[\"Task completed and output generated successfully\"]",
+      "progress": "0.00",
+      "status": "pending"
+    },
+    {
+      "id": "b384a8ed-3fe1-4194-b53b-00157fa063f5",
+      "created_at": "2026-11-11T19:20:55.269Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "title": "Autonomous Outcome Execution",
+      "description": "Optimize and achieve: \"create me an Mail to forward to an founder\"",
+      "target_metrics": "[\"Task completed and output generated successfully\"]",
+      "progress": "0.00",
+      "status": "pending"
+    },
+    {
+      "id": "b3e65ee4-3ad2-4256-b69f-92efe635d2d8",
+      "created_at": "2026-11-12T12:06:31.299Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "title": "Autonomous Outcome Execution",
+      "description": "Optimize and achieve: \"Draft an outreach email to a venture founder regarding our seed round\"",
       "target_metrics": "[\"Task completed and output generated successfully\"]",
       "progress": "0.00",
       "status": "pending"
@@ -17874,6 +18080,30 @@
       "locked_at": "2026-09-28T08:44:25.587Z",
       "attempts": 1,
       "updated_at": "2026-09-28T08:44:26.189Z"
+    },
+    {
+      "id": "9f906736-177c-46e9-a246-fce139054295",
+      "created_at": "2026-11-11T19:20:52.172Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "job_type": "workflow",
+      "payload": "{\"runId\":\"f9970738-1f8f-47b5-acd1-272bcf8c9dd1\",\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\",\"tenantId\":\"d34930ea-af1a-4094-9082-b47df3fb8075\",\"userInputs\":{},\"isLangGraph\":true}",
+      "status": "completed",
+      "run_at": "2026-11-11T19:20:52.172Z",
+      "locked_at": "2026-11-11T19:20:52.790Z",
+      "attempts": 1,
+      "updated_at": "2026-11-11T19:20:53.106Z"
+    },
+    {
+      "id": "d1dbdb16-e412-4513-8c69-1db388c4209e",
+      "created_at": "2026-11-12T12:06:28.494Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "job_type": "workflow",
+      "payload": "{\"runId\":\"341b0318-4147-4402-ba09-0c8800a6ccd5\",\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\",\"tenantId\":\"d34930ea-af1a-4094-9082-b47df3fb8075\",\"userInputs\":{\"mode\":\"assistant\"},\"isLangGraph\":true}",
+      "status": "completed",
+      "run_at": "2026-11-12T12:06:28.494Z",
+      "locked_at": "2026-11-12T12:06:29.036Z",
+      "attempts": 1,
+      "updated_at": "2026-11-12T12:06:29.457Z"
     }
   ],
   "usage_counters": [
@@ -18280,6 +18510,126 @@
       "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-09-28T08:44:41.125Z\",\"metadata\":{\"workflowId\":\"b3e046d1-e0a3-4fee-a7b2-ddce6a3cb070\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}}",
       "parent_hash": "effd073013fc52dd66085777c9b4e7e43bec0a290f453c49380dd78203185825",
       "current_hash": "70ed01ae8219ba1b6ef0f4a7b0531afc4af3546d5ed6bb8c77c8019e3fcff6ee"
+    },
+    {
+      "id": "0938a7ff-78a0-41ce-9dfc-33f5a63f044e",
+      "created_at": "2026-11-11T19:20:52.468Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "TASK_ROUTED_AND_LAUNCHED",
+      "payload": "{\"prompt\":\"create me an Mail to forward to an founder\",\"workflow_id\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\",\"estimated_steps\":2}",
+      "parent_hash": "70ed01ae8219ba1b6ef0f4a7b0531afc4af3546d5ed6bb8c77c8019e3fcff6ee",
+      "current_hash": "828685e92026bf45115ac133b90bd008453c5850734717924c9bf5fef134d2e9"
+    },
+    {
+      "id": "9bbb3c97-03fa-4cb9-94b6-e3d07ad6b219",
+      "created_at": "2026-11-11T19:20:53.749Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_PLANNING",
+      "payload": "{\"previous_state\":\"PENDING\",\"new_state\":\"PLANNING\",\"timestamp\":\"2026-11-11T19:20:53.749Z\",\"metadata\":{\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}}",
+      "parent_hash": "828685e92026bf45115ac133b90bd008453c5850734717924c9bf5fef134d2e9",
+      "current_hash": "ebae02f20c483e188353bdea1e75f47c36a16ae70bb0c789b7197a3cb730096a"
+    },
+    {
+      "id": "101403b5-05fd-4e38-b4fb-8c262e24e217",
+      "created_at": "2026-11-11T19:20:56.608Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_EXECUTING",
+      "payload": "{\"previous_state\":\"PLANNING\",\"new_state\":\"EXECUTING\",\"timestamp\":\"2026-11-11T19:20:56.608Z\",\"metadata\":{\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}}",
+      "parent_hash": "ebae02f20c483e188353bdea1e75f47c36a16ae70bb0c789b7197a3cb730096a",
+      "current_hash": "44930fab3e0b623ad15ed9472e52c9963de51dad3b0ed1f21bde702ba8edeed6"
+    },
+    {
+      "id": "e463aadc-2e78-48d7-8041-4404650cbaa5",
+      "created_at": "2026-11-11T19:20:57.347Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_TOOL_RUNNING",
+      "payload": "{\"previous_state\":\"EXECUTING\",\"new_state\":\"TOOL_RUNNING\",\"timestamp\":\"2026-11-11T19:20:57.347Z\",\"metadata\":{\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}}",
+      "parent_hash": "44930fab3e0b623ad15ed9472e52c9963de51dad3b0ed1f21bde702ba8edeed6",
+      "current_hash": "b18264f05bd78c3b25e5961ac465cf5d46b76101d34bc5de6a662add5e7f4548"
+    },
+    {
+      "id": "aafed575-60c0-4852-87c1-46686dde77eb",
+      "created_at": "2026-11-11T19:20:58.509Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": null,
+      "event_type": "AGENT_STEP_FAILED",
+      "payload": "{\"agent_id\":\"55831b99-904f-4fad-8f1d-bfe06d7cbdb2\",\"details\":\"Step 1 (Research Analysis) executed. Cost: $0.0001.\"}",
+      "parent_hash": "b18264f05bd78c3b25e5961ac465cf5d46b76101d34bc5de6a662add5e7f4548",
+      "current_hash": "d26435a5421d29bfd0e94d2443d3ea30bd18454a87fdfeac8f641fbeda285f70"
+    },
+    {
+      "id": "be3edf8b-010b-4cb1-b52a-528f76f18f56",
+      "created_at": "2026-11-11T19:20:59.854Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_FAILED",
+      "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-11-11T19:20:59.854Z\",\"metadata\":{\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}}",
+      "parent_hash": "d26435a5421d29bfd0e94d2443d3ea30bd18454a87fdfeac8f641fbeda285f70",
+      "current_hash": "8c05eb1c6d2fd8d3752b86898a76c4f45f8f7a020cfe4f7119251c906c97cd4d"
+    },
+    {
+      "id": "5b42175f-2ed0-4642-b44f-43ba5adee31c",
+      "created_at": "2026-11-12T12:06:28.773Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "TASK_ROUTED_AND_LAUNCHED",
+      "payload": "{\"prompt\":\"Draft an outreach email to a venture founder regarding our seed round\",\"workflow_id\":\"fe682f61-9546-427c-b288-82560164c055\",\"estimated_steps\":2}",
+      "parent_hash": "8c05eb1c6d2fd8d3752b86898a76c4f45f8f7a020cfe4f7119251c906c97cd4d",
+      "current_hash": "6057b2b11198b18f51255e201b8c180b2bb053cf3d2d6e65faf120c1efd74e44"
+    },
+    {
+      "id": "e8804e0e-6fb7-4266-a52a-186966c55c08",
+      "created_at": "2026-11-12T12:06:30.057Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_PLANNING",
+      "payload": "{\"previous_state\":\"PENDING\",\"new_state\":\"PLANNING\",\"timestamp\":\"2026-11-12T12:06:30.057Z\",\"metadata\":{\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}}",
+      "parent_hash": "6057b2b11198b18f51255e201b8c180b2bb053cf3d2d6e65faf120c1efd74e44",
+      "current_hash": "9a659ac7fa6f327b919593880a8530db98206baf1c0d16affa6952c67d342528"
+    },
+    {
+      "id": "8c01702e-1e98-4639-8b76-e4b0d9ab54d6",
+      "created_at": "2026-11-12T12:06:32.776Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_EXECUTING",
+      "payload": "{\"previous_state\":\"PLANNING\",\"new_state\":\"EXECUTING\",\"timestamp\":\"2026-11-12T12:06:32.776Z\",\"metadata\":{\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}}",
+      "parent_hash": "9a659ac7fa6f327b919593880a8530db98206baf1c0d16affa6952c67d342528",
+      "current_hash": "6bf282a7b501695923c88395ca93a4097aa5347ce9f7b77161463c57dcd412c7"
+    },
+    {
+      "id": "70ce8eb4-f97d-4767-97c9-d0a2c98c57d5",
+      "created_at": "2026-11-12T12:06:33.528Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_TOOL_RUNNING",
+      "payload": "{\"previous_state\":\"EXECUTING\",\"new_state\":\"TOOL_RUNNING\",\"timestamp\":\"2026-11-12T12:06:33.528Z\",\"metadata\":{\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}}",
+      "parent_hash": "6bf282a7b501695923c88395ca93a4097aa5347ce9f7b77161463c57dcd412c7",
+      "current_hash": "df4da3c8f816ceacea49a774c71ea22538181a914ec174451b6731b9729635c6"
+    },
+    {
+      "id": "a64736d0-0904-4a9a-a16e-380a22c3d74c",
+      "created_at": "2026-11-12T12:06:34.708Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": null,
+      "event_type": "AGENT_STEP_FAILED",
+      "payload": "{\"agent_id\":\"7bfab894-0b8a-483f-8142-f84aef67091f\",\"details\":\"Step 1 (Research Analysis) executed. Cost: $0.0001.\"}",
+      "parent_hash": "df4da3c8f816ceacea49a774c71ea22538181a914ec174451b6731b9729635c6",
+      "current_hash": "4813500b21ba8cfb698e1f8540bc073bb45e41ba83d6d6a1836e70ec76b1aac3"
+    },
+    {
+      "id": "0f6ead1b-acfa-4032-9e26-fa504ca25217",
+      "created_at": "2026-11-12T12:06:36.190Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_FAILED",
+      "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-11-12T12:06:36.190Z\",\"metadata\":{\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}}",
+      "parent_hash": "4813500b21ba8cfb698e1f8540bc073bb45e41ba83d6d6a1836e70ec76b1aac3",
+      "current_hash": "3edc35cfe79104438acb375aa81261ef674b58269481b34388d564af0810636d"
     }
   ],
   "workspaces": [
@@ -39606,7 +39956,27 @@
       "embedding": "[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]"
     }
   ],
-  "agents": [],
+  "agents": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "name": "Chatbolt Assistant",
+      "description": "General AI Assistant",
+      "system_prompt": "You are Chatbolt Assistant, an intelligent AI workforce assistant. Assist the user with company communications, emails, project tasks, and documentation.",
+      "persona": {
+        "tone": "professional",
+        "language": "en"
+      },
+      "config": {
+        "model": "gpt-4o-mini",
+        "temperature": 0.3,
+        "max_tokens": 1000
+      },
+      "is_active": true,
+      "project_id": "6a263776-9e75-4f45-a033-b5d3369ba856",
+      "updated_at": "2026-11-13T06:14:51.061Z"
+    }
+  ],
   "execution_metrics": [
     {
       "id": "036f727f-d104-40ff-9f9d-001fd526a483",
@@ -39664,6 +40034,68 @@
       "started_at": "2026-09-28T08:44:23.451Z",
       "completed_at": "2026-09-28T08:44:41.959Z",
       "duration_ms": 18508,
+      "step_count": 2,
+      "steps_total": 2,
+      "steps_completed": 2,
+      "retry_count": 0,
+      "outcome": "failed",
+      "error_code": "Execution halted: assistant \"Research Analysis\" failed to complete successfully.",
+      "agent_types_used": [
+        "researcher",
+        "writer"
+      ]
+    },
+    {
+      "id": "f9324f67-8280-43e7-b2bf-9bf663a34475",
+      "created_at": "2026-11-11T19:20:59.549Z",
+      "user_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "task_type": "sequential",
+      "steps_total": 0,
+      "steps_completed": 0,
+      "retry_count": 0,
+      "outcome": "failed",
+      "duration_ms": 0
+    },
+    {
+      "id": "7c61744f-2d8d-4d6e-902d-9c4bea197183",
+      "created_at": "2026-11-11T19:21:00.243Z",
+      "user_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "task_type": "web",
+      "started_at": "2026-11-11T19:20:51.564Z",
+      "completed_at": "2026-11-11T19:21:00.205Z",
+      "duration_ms": 8641,
+      "step_count": 2,
+      "steps_total": 2,
+      "steps_completed": 2,
+      "retry_count": 0,
+      "outcome": "failed",
+      "error_code": "Execution halted: assistant \"Research Analysis\" failed to complete successfully.",
+      "agent_types_used": [
+        "researcher",
+        "writer"
+      ]
+    },
+    {
+      "id": "a82b0aba-8a5f-4304-8331-572a3b6bb7a8",
+      "created_at": "2026-11-12T12:06:35.900Z",
+      "user_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "task_type": "sequential",
+      "steps_total": 0,
+      "steps_completed": 0,
+      "retry_count": 0,
+      "outcome": "failed",
+      "duration_ms": 0
+    },
+    {
+      "id": "a0477132-1397-47b8-a6b3-fef49ba3807a",
+      "created_at": "2026-11-12T12:06:36.571Z",
+      "user_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "task_type": "email",
+      "started_at": "2026-11-12T12:06:28.027Z",
+      "completed_at": "2026-11-12T12:06:36.526Z",
+      "duration_ms": 8499,
       "step_count": 2,
       "steps_total": 2,
       "steps_completed": 2,
@@ -41895,6 +42327,62 @@
       "run_id": "579a4ee9-10cb-43ab-8471-9da3fe53eab8",
       "event_type": "RUN_FAILED",
       "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-09-28T08:44:40.852Z\",\"workflowId\":\"b3e046d1-e0a3-4fee-a7b2-ddce6a3cb070\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}"
+    },
+    {
+      "id": "c180559f-c1ab-4449-b539-ec1c09067c26",
+      "created_at": "2026-11-11T19:20:53.647Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_PLANNING",
+      "payload": "{\"previous_state\":\"PENDING\",\"new_state\":\"PLANNING\",\"timestamp\":\"2026-11-11T19:20:53.571Z\",\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}"
+    },
+    {
+      "id": "0309706d-7756-4dbe-b000-fd22bfa0c60b",
+      "created_at": "2026-11-11T19:20:56.553Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_EXECUTING",
+      "payload": "{\"previous_state\":\"PLANNING\",\"new_state\":\"EXECUTING\",\"timestamp\":\"2026-11-11T19:20:56.492Z\",\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}"
+    },
+    {
+      "id": "767abecd-0b10-4298-a46b-792b15124217",
+      "created_at": "2026-11-11T19:20:57.291Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_TOOL_RUNNING",
+      "payload": "{\"previous_state\":\"EXECUTING\",\"new_state\":\"TOOL_RUNNING\",\"timestamp\":\"2026-11-11T19:20:57.238Z\",\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\"}"
+    },
+    {
+      "id": "d6d41217-06c4-4e04-8c99-6ef6f8c92d15",
+      "created_at": "2026-11-11T19:20:59.806Z",
+      "run_id": "f9970738-1f8f-47b5-acd1-272bcf8c9dd1",
+      "event_type": "RUN_FAILED",
+      "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-11-11T19:20:59.757Z\",\"workflowId\":\"adf9735d-5330-4f66-bdbf-dbd515b7b66b\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}"
+    },
+    {
+      "id": "732c54db-4d23-4a71-9b0a-86be0ce6d96d",
+      "created_at": "2026-11-12T12:06:29.978Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_PLANNING",
+      "payload": "{\"previous_state\":\"PENDING\",\"new_state\":\"PLANNING\",\"timestamp\":\"2026-11-12T12:06:29.924Z\",\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}"
+    },
+    {
+      "id": "7b8c3300-497f-404a-a1bb-bcaf22c5dedf",
+      "created_at": "2026-11-12T12:06:32.720Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_EXECUTING",
+      "payload": "{\"previous_state\":\"PLANNING\",\"new_state\":\"EXECUTING\",\"timestamp\":\"2026-11-12T12:06:32.661Z\",\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}"
+    },
+    {
+      "id": "017902a7-11ff-488f-b2d0-ec88e9e1d6fb",
+      "created_at": "2026-11-12T12:06:33.470Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_TOOL_RUNNING",
+      "payload": "{\"previous_state\":\"EXECUTING\",\"new_state\":\"TOOL_RUNNING\",\"timestamp\":\"2026-11-12T12:06:33.412Z\",\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\"}"
+    },
+    {
+      "id": "06c9cf51-2a15-4fdb-a3fc-274efeb59284",
+      "created_at": "2026-11-12T12:06:36.140Z",
+      "run_id": "341b0318-4147-4402-ba09-0c8800a6ccd5",
+      "event_type": "RUN_FAILED",
+      "payload": "{\"previous_state\":\"TOOL_RUNNING\",\"new_state\":\"FAILED\",\"timestamp\":\"2026-11-12T12:06:36.092Z\",\"workflowId\":\"fe682f61-9546-427c-b288-82560164c055\",\"errorMessage\":\"Execution halted: Agent \\\"Research Analysis\\\" failed to complete successfully.\",\"creditsUsed\":1}"
     }
   ],
   "subscriptions": [
@@ -46393,6 +46881,22 @@
       "agent_id": "d5756d89-48d2-4006-83c6-15d2ccbdcb00",
       "action_type": "AGENT_STEP_FAILED",
       "details": "Step 1 (Research Analysis) executed. Cost: $0.0003."
+    },
+    {
+      "id": "7251f79c-e1c9-40ca-9dab-2504950023ba",
+      "created_at": "2026-11-11T19:20:58.467Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "agent_id": "55831b99-904f-4fad-8f1d-bfe06d7cbdb2",
+      "action_type": "AGENT_STEP_FAILED",
+      "details": "Step 1 (Research Analysis) executed. Cost: $0.0001."
+    },
+    {
+      "id": "dd81c982-adfa-40df-a7b4-683add8e7630",
+      "created_at": "2026-11-12T12:06:34.653Z",
+      "tenant_id": "d34930ea-af1a-4094-9082-b47df3fb8075",
+      "agent_id": "7bfab894-0b8a-483f-8142-f84aef67091f",
+      "action_type": "AGENT_STEP_FAILED",
+      "details": "Step 1 (Research Analysis) executed. Cost: $0.0001."
     }
   ],
   "projects": [
@@ -46810,6 +47314,34 @@
       "preferred_model": "gpt-4o",
       "connected_integrations": "[]",
       "updated_at": "2026-10-02T17:27:40.303Z"
+    },
+    {
+      "id": "pa_1792438735948_r7ehw",
+      "created_at": "2026-10-19T19:38:55.948Z",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "name": "Alpha Prime AI",
+      "persona": "{\"roleDescription\":\"Executive AI Partner & Workflow Orchestrator\",\"tone\":\"concise\",\"language\":\"en\",\"avatar\":\"✨\"}",
+      "running_summary": "User Role/Context: Chief of Staff | Primary Goals: Automate Project Apollo budget workflows | Communication Preference: concise | Personal Note: Alpha Corp Confidential Directive: Project Apollo budget is $5M.",
+      "system_prompt": "You are Alpha Prime AI, the user's dedicated personal AI companion and primary orchestration partner.",
+      "onboarding_completed": true,
+      "onboarding_answers": "{\"name\":\"Alpha Executive Assistant\",\"userRole\":\"Chief of Staff\",\"primaryGoals\":[\"Automate Project Apollo budget workflows\"],\"preferredTone\":\"concise\",\"initialNote\":\"Alpha Corp Confidential Directive: Project Apollo budget is $5M.\"}",
+      "preferred_model": "gpt-4o",
+      "connected_integrations": "[]",
+      "updated_at": "2026-10-19T19:38:56.771Z"
+    },
+    {
+      "id": "pa_1792438737532_0ich4",
+      "created_at": "2026-10-19T19:38:57.532Z",
+      "tenant_id": "22222222-2222-4222-8222-222222222222",
+      "name": "Aria",
+      "persona": "{\"roleDescription\":\"Executive AI Partner & Workflow Orchestrator\",\"tone\":\"thoughtful\",\"language\":\"en\",\"avatar\":\"✨\"}",
+      "running_summary": "New assistant initialized. Ready to learn user workflow, active projects, and communication preferences.",
+      "system_prompt": "You are Aria, the user's dedicated personal AI companion and primary orchestration partner. You know the user's history, maintain persistent memories, and delegate deep tasks to specialized workforce agents.",
+      "onboarding_completed": false,
+      "onboarding_answers": "{}",
+      "preferred_model": "gpt-4o",
+      "connected_integrations": "[]",
+      "updated_at": "2026-10-19T19:38:57.532Z"
     }
   ],
   "personal_agent_memories": [
@@ -46932,6 +47464,54 @@
       "importance": 8,
       "is_user_corrected": true,
       "updated_at": "2026-10-02T09:54:38.162Z"
+    },
+    {
+      "id": "mem_1792438736077_it5l",
+      "created_at": "2026-10-19T19:38:56.077Z",
+      "personal_agent_id": "pa_1792438735948_r7ehw",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "key": "user_profession",
+      "value": "Chief of Staff",
+      "category": "fact",
+      "importance": 8,
+      "is_user_corrected": false,
+      "updated_at": "2026-10-19T19:38:56.077Z"
+    },
+    {
+      "id": "mem_1792438736188_zbq9",
+      "created_at": "2026-10-19T19:38:56.188Z",
+      "personal_agent_id": "pa_1792438735948_r7ehw",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "key": "primary_goals",
+      "value": "Automate Project Apollo budget workflows",
+      "category": "goal",
+      "importance": 9,
+      "is_user_corrected": false,
+      "updated_at": "2026-10-19T19:38:56.188Z"
+    },
+    {
+      "id": "mem_1792438736292_wj0r",
+      "created_at": "2026-10-19T19:38:56.292Z",
+      "personal_agent_id": "pa_1792438735948_r7ehw",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "key": "tone_preference",
+      "value": "concise",
+      "category": "preference",
+      "importance": 7,
+      "is_user_corrected": false,
+      "updated_at": "2026-10-19T19:38:56.292Z"
+    },
+    {
+      "id": "mem_1792438736928_pbgr",
+      "created_at": "2026-10-19T19:38:56.928Z",
+      "personal_agent_id": "pa_1792438735948_r7ehw",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "key": "apollo_merger_target",
+      "value": "TargetCorpAcquisition_CONFIDENTIAL",
+      "category": "fact",
+      "importance": 9,
+      "is_user_corrected": false,
+      "updated_at": "2026-10-19T19:38:56.928Z"
     }
   ],
   "personal_agent_messages": [
@@ -47648,6 +48228,17 @@
       "delegated_task_id": "task_1790934042937_ykokw",
       "delegated_agent_role": "code",
       "metadata": "{\"delegated\":true,\"isMultiStep\":false,\"specialistsInvolved\":[\"code\"],\"handoffsCount\":1,\"handoffs\":[{\"handoffId\":\"handoff_b62b4d7b-dabf-424f-8538-a207a0fe91e2\",\"runId\":\"personal_run_8a062b1f-bf4a-4931-b00b-77188d05ca74\",\"teamId\":\"personal_team\",\"fromRole\":\"code\",\"toRole\":\"personal_assistant\",\"summaryOfWorkDone\":\"Completed execution for user request\",\"keyContextForReceiver\":{\"nodeKey\":\"execution\",\"durationMs\":93,\"outputPreview\":\"[code Agent 'Code & Technical Specialist'] Completed analysis and execution for: \\\"Write a Python function to parse JSON strings safely and return None\"},\"artifactsProduced\":[{\"name\":\"execution_deliverable.txt\",\"type\":\"text\",\"preview\":\"[code Agent 'Code & Technical Specialist'] Completed analysis and execution for: \\\"Write a Python fun\"}],\"timestamp\":\"2026-10-02T09:40:43.029Z\"}],\"stepOutputs\":[{\"role\":\"code\",\"taskId\":\"task_1790934042937_ykokw\",\"summary\":\"Executed execution by Code & Technical Specialist\"}],\"totalDurationMs\":93}"
+    },
+    {
+      "id": "msg_1792438736368_5262",
+      "created_at": "2026-10-19T19:38:56.369Z",
+      "personal_agent_id": "pa_1792438735948_r7ehw",
+      "tenant_id": "11111111-1111-4111-8111-111111111111",
+      "role": "assistant",
+      "content": "Hello! I'm **Alpha Executive Assistant**, your personal AI orchestrator. I've noted down your focus as *Chief of Staff* and I'm ready to coordinate our specialized agent roster for research, code, tasks, and workflow automation. What should we tackle first?",
+      "delegated_task_id": null,
+      "delegated_agent_role": null,
+      "metadata": "{}"
     }
   ],
   "personal_agent_triggers": [

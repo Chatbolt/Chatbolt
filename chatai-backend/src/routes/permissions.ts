@@ -5,9 +5,19 @@ import { permissionSystemService, ToolCategory } from '../services/permission-sy
 const router = Router()
 router.use(authMiddleware)
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 // 1. GET /api/permissions/surface - Transparent auto-approval matrix & active rules
 router.get('/surface', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const teamId = req.query.teamId as string | undefined
   const surface = permissionSystemService.getAutoApprovalSurface(tenantId, teamId)
   res.json({ success: true, surface })
@@ -15,7 +25,8 @@ router.get('/surface', (req: Request, res: Response) => {
 
 // 2. GET /api/permissions/rules - List standing rules
 router.get('/rules', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const teamId = req.query.teamId as string | undefined
   const role = req.query.role as string | undefined
   const category = req.query.category as ToolCategory | undefined
@@ -26,7 +37,8 @@ router.get('/rules', (req: Request, res: Response) => {
 
 // 3. POST /api/permissions/rules - Create standing rule (manual or "remember this decision")
 router.post('/rules', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const { teamId, agentRole, toolCategory, toolName, scopePattern, action = 'allow', expiresAt, maxUses, rationale } = req.body
 
   if (!toolCategory || !scopePattern) {
@@ -52,7 +64,8 @@ router.post('/rules', (req: Request, res: Response) => {
 
 // 4. DELETE /api/permissions/rules/:id - Revoke standing rule
 router.delete('/rules/:id', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const ruleId = req.params.id
 
   const revoked = permissionSystemService.revokeStandingRule(tenantId, ruleId)
@@ -65,7 +78,8 @@ router.delete('/rules/:id', (req: Request, res: Response) => {
 
 // 5. GET /api/permissions/promotions - List suggested permission promotions
 router.get('/promotions', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const status = req.query.status as any
   const promotions = permissionSystemService.listSuggestedPromotions(tenantId, status)
   res.json({ success: true, promotions })
@@ -73,7 +87,8 @@ router.get('/promotions', (req: Request, res: Response) => {
 
 // 6. POST /api/permissions/promotions/:id/accept - Explicitly accept suggested promotion
 router.post('/promotions/:id/accept', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const promotionId = req.params.id
 
   const result = permissionSystemService.acceptSuggestedPromotion(tenantId, promotionId)
@@ -86,7 +101,8 @@ router.post('/promotions/:id/accept', (req: Request, res: Response) => {
 
 // 7. POST /api/permissions/promotions/:id/reject - Reject suggested promotion
 router.post('/promotions/:id/reject', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const promotionId = req.params.id
 
   const promotion = permissionSystemService.rejectSuggestedPromotion(tenantId, promotionId)
@@ -99,7 +115,8 @@ router.post('/promotions/:id/reject', (req: Request, res: Response) => {
 
 // 8. POST /api/permissions/evaluate - Test/dry-run permission evaluation
 router.post('/evaluate', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const { teamId, agentRole, toolName, targetPath, payload, autonomyLevel } = req.body
 
   const evaluation = permissionSystemService.evaluatePermission({
@@ -117,7 +134,8 @@ router.post('/evaluate', (req: Request, res: Response) => {
 
 // 9. POST /api/permissions/decisions - Record user decision on approval prompt & optionally create standing rule
 router.post('/decisions', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const { agentRole, teamId, toolCategory, scopePattern, outcome, rememberDecision, maxUses, expiresAt } = req.body
 
   if (!agentRole || !toolCategory || !scopePattern || !outcome) {

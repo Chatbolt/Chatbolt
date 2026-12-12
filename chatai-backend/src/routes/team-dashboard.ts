@@ -11,6 +11,15 @@ const router = Router()
 // All team routes require authentication
 router.use(authMiddleware)
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 /**
  * GET /api/teams/templates
  * Lists all available starter team templates
@@ -50,7 +59,8 @@ router.get('/templates', async (_req: Request, res: Response) => {
  */
 router.post('/instantiate', entitlementService.requireEntitlement('team_workforce'), async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { template_key, name, mission } = req.body
 
     if (!template_key) {
@@ -77,7 +87,8 @@ router.post('/instantiate', entitlementService.requireEntitlement('team_workforc
  */
 router.get('/:id/status', async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const teamId = req.params.id
 
     const status = await teamOrchestratorService.getTeamStatus(teamId, tenantId)
@@ -94,7 +105,8 @@ router.get('/:id/status', async (req: Request, res: Response) => {
  */
 router.post('/:id/mission', entitlementService.requireEntitlement('team_workforce'), async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const teamId = req.params.id
     const { mission, template_key, max_iterations } = req.body
 
@@ -123,7 +135,8 @@ router.post('/:id/mission', entitlementService.requireEntitlement('team_workforc
  */
 router.post('/:id/intervene', async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const teamId = req.params.id
     const { action, guidance } = req.body
 

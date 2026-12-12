@@ -15,3 +15,4 @@ class AgentState(TypedDict):
     max_steps: int
     tokens_used: int
     error: Optional[str]
+    matched_skills: List[str]

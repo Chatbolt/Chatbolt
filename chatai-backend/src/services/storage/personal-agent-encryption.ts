@@ -17,8 +17,15 @@ export interface EncryptionConfig {
 }
 
 const DEFAULT_ITERATIONS = 100_000
-const KEY_LENGTH = 32 // 256-bit key
-const PLATFORM_MASTER_SECRET = process.env.ENCRYPTION_MASTER_KEY || 'chatbolt-sovereign-vault-master-key-seed-2026'
+const PLATFORM_MASTER_SECRET = (() => {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.ENCRYPTION_MASTER_KEY || process.env.ENCRYPTION_MASTER_KEY.trim() === '') {
+      throw new Error('FATAL: ENCRYPTION_MASTER_KEY environment variable is mandatory in production. Hardcoded master key fallback is strictly prohibited.')
+    }
+    return process.env.ENCRYPTION_MASTER_KEY
+  }
+  return process.env.ENCRYPTION_MASTER_KEY || 'chatbolt-sovereign-vault-master-key-seed-2026'
+})()
 
 export class PersonalAgentEncryption {
   /**

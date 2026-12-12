@@ -26,6 +26,7 @@ module.exports = {
         signal: {
           blue: 'var(--color-signal-blue)',
           amber: 'var(--color-signal-amber)',
+          orange: 'var(--color-signal-orange)',
           red: 'var(--color-signal-red)',
           green: 'var(--color-signal-green)',
         },
@@ -35,6 +36,8 @@ module.exports = {
           primary: 'var(--color-action-primary)',
           'primary-hover': 'var(--color-action-primary-hover)',
           'primary-text': 'var(--color-action-primary-text)',
+          affirm: 'var(--color-action-affirm)',
+          'affirm-hover': 'var(--color-action-affirm-hover)',
           danger: 'var(--color-action-danger)',
           'danger-hover': 'var(--color-action-danger-hover)',
         },

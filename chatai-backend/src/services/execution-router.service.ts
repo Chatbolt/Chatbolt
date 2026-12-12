@@ -216,10 +216,20 @@ export async function handleExecuteV2(options: {
   if (classification.type === 'conversation') {
     // Standard Conversation path proxying to RAG stream
     // Find or create default agent for this tenant to handle the chat context
-    const agents = await query('SELECT id FROM agents WHERE tenant_id = $1 AND is_active = true LIMIT 1', [tenantId])
+    let agents = await query('SELECT id FROM agents WHERE (tenant_id = $1 OR is_active = true) AND is_active = true LIMIT 1', [tenantId])
     if (agents.length === 0) {
-      res.status(400).json({ error: 'No active assistant found for this tenant.' })
-      return
+      const defaultAgentId = 'agent-assistant-' + (tenantId ? tenantId.slice(0, 8) : 'default')
+      await query(`
+        INSERT INTO agents (id, tenant_id, name, description, system_prompt, is_active)
+        VALUES ($1, $2, $3, $4, $5, true)
+      `, [
+        defaultAgentId,
+        tenantId || 'd34930ea-af1a-4094-9082-b47df3fb8075',
+        'Chatbolt Assistant',
+        'Default intelligent assistant',
+        'You are Chatbolt Assistant, an intelligent AI workforce assistant. Help the user draft emails, write company documents, plan projects, and answer questions thoroughly and professionally.'
+      ]).catch(() => {})
+      agents = [{ id: defaultAgentId }]
     }
     const agentId = agents[0].id
     const conversationId = sessionId || 'default'
@@ -372,7 +382,7 @@ export async function handleExecuteV2(options: {
     let requiredService: string | null = null
     let requiredDisplayName: string = ''
     
-    if (tools.includes('send_email') || tools.includes('read_email') || roleLower.includes('email') || nameLower.includes('email')) {
+    if (tools.includes('send_email') || tools.includes('read_email')) {
       const hasGmail = await integrationRegistryService.hasIntegration(tenantId, 'gmail')
       const hasOutlook = await integrationRegistryService.hasIntegration(tenantId, 'outlook_email')
       if (hasGmail && hasOutlook) {
@@ -397,7 +407,7 @@ export async function handleExecuteV2(options: {
         requiredService = 'gmail'
         requiredDisplayName = 'Gmail or Outlook Email'
       }
-    } else if (tools.includes('create_calendar_event') || roleLower.includes('calendar') || nameLower.includes('calendar')) {
+    } else if (tools.includes('create_calendar_event') || tools.includes('read_calendar')) {
       const hasGoogleCal = await integrationRegistryService.hasIntegration(tenantId, 'google-calendar')
       const hasOutlookCal = await integrationRegistryService.hasIntegration(tenantId, 'outlook_calendar')
       if (hasGoogleCal && hasOutlookCal) {

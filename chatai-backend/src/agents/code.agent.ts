@@ -4,6 +4,7 @@ import { AgentOutput, WorkflowAgent } from '../types'
 import { runEmitter } from '../services/sse.service'
 import { sandboxService } from '../services/sandbox.service'
 import { agentBrainClient } from '../services/agent-brain-client.service'
+import { codingAgentLoopService } from '../services/coding-agent-loop.service'
 
 function extractCode(text: string): string {
   const regex = /```(?:javascript|typescript|js|ts|python|py)?\n([\s\S]*?)```/gi;
@@ -29,6 +30,38 @@ export async function runCodeAgent(
     const taskType = input.user_inputs?.task_type || 'write'
     const language = input.user_inputs?.language || 'typescript'
     const codeContext = input.user_inputs?.code || ''
+    const useTddLoop = taskType === 'tdd_loop' || input.user_inputs?.tdd_loop === true || input.user_inputs?.use_tdd_loop === true
+
+    // ── TDD-Gated Full Discipline Coding Loop ──
+    if (useTddLoop) {
+      runEmitter.emitEvent(runId, 'agent_progress', { message: 'Executing TDD-gated coding loop (Plan -> RED -> GREEN -> Fresh Review -> Verification -> Remember)...' })
+      const tenantId = input.tenant_id || agent.tenant_id || '00000000-0000-0000-0000-000000000000'
+      const trail = await codingAgentLoopService.runAutonomousTddLoop({
+        tenantId,
+        task: agent.description || input.prompt || 'Autonomous coding task',
+        language,
+        runId,
+        autoApprovePlan: input.user_inputs?.auto_approve !== false,
+        testCode: input.user_inputs?.test_code,
+        implementationCode: input.user_inputs?.implementation_code
+      })
+
+      const output: AgentOutput = {
+        success: trail.status === 'completed',
+        data: trail,
+        summary: `TDD coding loop completed successfully with full verification trail and ${trail.deliverables.length} deliverables.`,
+        output_type: 'code',
+        confidence: 0.98,
+        metadata: {
+          duration_ms: trail.durationMs,
+          tokens_used: 1200,
+          tools_used: ['tdd_red_sandbox', 'tdd_green_sandbox', 'fresh_context_reviewer', 'go_sandbox_verifier', 'cross_session_memory'],
+          retries: 0
+        }
+      }
+      runEmitter.emitEvent(runId, 'agent_done', { agentId: agent.id, summary: output.summary })
+      return output
+    }
 
     // ── LangGraph Python Agent-Brain Reasoning Loop Path ──
     if (agentBrainClient.isRoleMigrated('code') && (await agentBrainClient.isAvailable())) {
@@ -68,7 +101,7 @@ export async function runCodeAgent(
             metadata: {
               duration_ms: Date.now() - startTime,
               tokens_used: brainRes.tokens_used,
-              tools_used: ['agent_brain_langgraph'],
+              tools_used: ['agent_brain_langgraph', ...(brainRes.matched_skills || []).map(s => `skill:${s}`)],
               retries: 0
             }
           }

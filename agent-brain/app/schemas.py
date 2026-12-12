@@ -59,6 +59,9 @@ class StepRequest(BaseModel):
     provider_config: ProviderConfig = Field(default_factory=ProviderConfig)
     max_steps: int = 10
     step_number: int = 1
+    skills: Optional[List[str]] = None
+    force_skills: Optional[List[str]] = None
+    disable_skills: bool = False
 
 class StepResponse(BaseModel):
     run_id: str
@@ -76,6 +79,7 @@ class StepResponse(BaseModel):
     error: Optional[str] = None
     critic_applied: bool = False
     failure_reason: Optional[str] = None
+    matched_skills: List[str] = Field(default_factory=list)
     duration_ms: int = 0
     tokens_used: int = 0
     prompt_tokens: int = 0

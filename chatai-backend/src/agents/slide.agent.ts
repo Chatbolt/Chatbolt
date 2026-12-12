@@ -39,7 +39,10 @@ export async function runSlideAgent(
 
   try {
     const promptInstructions = input.user_inputs?.instructions || input.task || agent.description
-    const tenantId = input.context?.tenant_id || agent.tenant_id || 'default'
+    const tenantId = input.context?.tenant_id || agent.tenant_id
+    if (!tenantId) {
+      throw new Error('Tenant ID is required for slide generation; fallback tenant identifiers are prohibited')
+    }
 
     runEmitter.emitEvent(runId, 'agent_progress', { message: 'Designing slides structure...' })
 

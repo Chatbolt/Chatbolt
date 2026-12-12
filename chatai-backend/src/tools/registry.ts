@@ -114,7 +114,10 @@ export function listTools(): ToolDefinition[] {
   return Object.values(TOOLS)
 }
 
-export async function executeToolWithRetry(name: string, input: any, maxRetries = 3, runId?: string, tenantId = '00000000-0000-0000-0000-000000000000'): Promise<any> {
+export async function executeToolWithRetry(name: string, input: any, maxRetries = 3, runId?: string, tenantId?: string): Promise<any> {
+  if (!tenantId) {
+    throw new Error(`tenantId is required to execute tool '${name}'; fallback tenant identifiers are prohibited`)
+  }
   const tool = getTool(name)
   if (!tool) throw new Error(`Tool ${name} not found`)
 

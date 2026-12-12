@@ -1,0 +1,40 @@
+{
+  "tenants": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "name": "Hobby User",
+      "email": "user@example.com",
+      "plan": "hobby",
+      "credits_remaining": 500
+    }
+  ],
+  "workflows": [],
+  "workflow_agents": [],
+  "workflow_runs": [],
+  "workflow_steps": [],
+  "agent_heartbeats": [],
+  "memory_entities": [],
+  "memory_relationships": [],
+  "memory_decisions": [],
+  "memory_goals": [],
+  "agent_governance_rules": [],
+  "agents": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "tenant_id": "00000000-0000-0000-0000-000000000000",
+      "name": "Chatbolt Assistant",
+      "description": "General AI Assistant",
+      "system_prompt": "You are Chatbolt Assistant, an intelligent AI workforce assistant. Assist the user with company communications, emails, project tasks, and documentation.",
+      "persona": {
+        "tone": "professional",
+        "language": "en"
+      },
+      "config": {
+        "model": "gpt-4o-mini",
+        "temperature": 0.3,
+        "max_tokens": 1000
+      },
+      "is_active": true
+    }
+  ]
+}

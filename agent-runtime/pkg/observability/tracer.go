@@ -49,7 +49,8 @@ func (t *Tracer) StartRun(runID, tenantID, agentID, agentRole, teamID, teamName,
 		runID = fmt.Sprintf("run_%d_%s", time.Now().UnixMilli(), GenerateSpanID()[:6])
 	}
 	if tenantID == "" {
-		tenantID = "00000000-0000-0000-0000-000000000000"
+		// Fail closed: do not substitute a dummy tenant UUID
+		return nil
 	}
 
 	run := &Run{

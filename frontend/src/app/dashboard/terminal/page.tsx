@@ -1,10 +1,37 @@
 'use client'
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import dynamic from 'next/dynamic'
-import { Sun, Moon, Sparkles, Bot, Loader2, Clock } from 'lucide-react'
+import { 
+  Bot, 
+  Sparkles, 
+  Clock, 
+  Terminal as TerminalIcon, 
+  Layers, 
+  Eye, 
+  Plus, 
+  Search, 
+  Settings2, 
+  ChevronRight, 
+  ChevronLeft,
+  Users,
+  User,
+  PanelLeftClose,
+  PanelLeft,
+  PanelRightClose,
+  PanelRight,
+  Maximize2,
+  RefreshCw,
+  Compass,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Loader2
+} from 'lucide-react'
 import { api, getSession, saveSession } from '@/lib/api'
 import { useToast } from '@/components/ui/Toast'
+import { Button } from '@/components/ui/Button'
+import { Panel, PanelHeader } from '@/components/ui/Panel'
+import { StatusBadge, OperationalStatus } from '@/components/ui/StatusBadge'
 import ChatThread from '@/components/terminal/ChatThread'
 import InputBar from '@/components/terminal/InputBar'
 import SuggestionChips from '@/components/terminal/SuggestionChips'
@@ -13,12 +40,10 @@ import { TERMINAL_STRINGS, sanitizeUserFacingText } from '@/components/terminal/
 import { MultimodalInput, MultimodalAttachment } from '@/components/ui/MultimodalInput'
 import StreakBadge from '@/components/terminal/StreakBadge'
 import { io } from 'socket.io-client'
-
-const ArtifactPanel = dynamic(() => import('@/components/terminal/ArtifactPanel'), { ssr: false, loading: () => null })
-const CommandPalette = dynamic(() => import('@/components/terminal/CommandPalette'), { ssr: false, loading: () => null })
-const TemplateLibrary = dynamic(() => import('@/components/terminal/TemplateLibrary'), { ssr: false, loading: () => null })
-const HistoryPanel = dynamic(() => import('@/components/terminal/HistoryPanel'), { ssr: false, loading: () => null })
-
+import CommandPalette from '@/components/terminal/CommandPalette'
+import TemplateLibrary from '@/components/terminal/TemplateLibrary'
+import TaskSessionListPanel, { WorkflowRunItem } from '@/components/terminal/TaskSessionListPanel'
+import AgentViewPanel from '@/components/terminal/AgentViewPanel'
 
 interface ChatMessage {
   id: string
@@ -26,8 +51,8 @@ interface ChatMessage {
   content?: string
   isTask?: boolean
   taskConfig?: any
-  runId?: string
-  workflowId?: string
+  runId?: string | null
+  workflowId?: string | null
   status?: string
   steps?: any[]
   logs?: string[]
@@ -38,21 +63,40 @@ interface ChatMessage {
 }
 
 export default function TerminalPage() {
-  const { success: toastSuccess, error: toastError } = useToast()
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast()
   const { toasts, addToast, dismissToast } = useTaskToast()
   
-  // Theme Toggle: arctic (Direction B light mode) default vs obsidian
-  const [theme, setTheme] = useState<'obsidian' | 'arctic'>('arctic')
+  // Theme sync with dark mode
+  const [isDark, setIsDark] = useState(false)
+  useEffect(() => {
+    const checkDark = () => {
+      setIsDark(document.documentElement.classList.contains('dark'))
+    }
+    checkDark()
+    const observer = new MutationObserver(checkDark)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+
+  // Mode Separation (Requirement 5): 'assistant' (Direct Personal Assistant) vs 'swarm' (Advanced Multi-Agent Teams)
+  const [interactionMode, setInteractionMode] = useState<'assistant' | 'swarm'>('assistant')
+
   const [session, setSession] = useState<any>(null)
   const [loading, setLoading] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputText, setInputText] = useState('')
   
-  // Active artifact for right panel preview
+  // Active artifact for deliverables view
   const [activeArtifact, setActiveArtifact] = useState<any | null>(null)
+  const [browserScreenshot, setBrowserScreenshot] = useState<string | null>(null)
   
   const [currentRunId, setCurrentRunId] = useState<string | null>(null)
   const [currentWorkflowId, setCurrentWorkflowId] = useState<string | null>(null)
+
+  // Layout Panel Visibility Toggles & Mobile Responsive Tab
+  const [isSessionsDrawerOpen, setIsSessionsDrawerOpen] = useState(false)
+  const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false)
+  const [mobileTab, setMobileTab] = useState<'chat' | 'agent'>('chat')
 
   const currentRunIdRef = useRef<string | null>(null)
   const currentWorkflowIdRef = useRef<string | null>(null)
@@ -88,7 +132,7 @@ export default function TerminalPage() {
 
       if (match) {
         setActiveArtifact(match)
-        toastSuccess('Deliverable Ready', `Generated file "${match.name}" loaded.`)
+        toastSuccess('Deliverable Ready', `Generated file "${match.name}" loaded into Agent View.`)
       }
     } catch (err: any) {
       console.warn('Failed to load output artifact:', err.message)
@@ -115,7 +159,7 @@ export default function TerminalPage() {
   const handleSocketTaskStep = useCallback((payload: any) => {
     const agentId = payload.agentId || payload.data?.agentId
     const role = payload.data?.role
-    const name = payload.data?.name || agentId
+    const stepName = payload.name || payload.data?.name || payload.title || payload.stepName || role || agentId || 'Autonomous Action'
     const msg = payload.data?.message
     const summary = payload.data?.summary
     const errorMsg = payload.data?.error
@@ -131,25 +175,36 @@ export default function TerminalPage() {
         updatedLogs.push(`   ${msg}`)
       } else if (summary) {
         updatedSteps = updatedSteps.map(s => 
-          s.id === agentId || s.role === role
+          s.id === agentId || s.role === role || s.name === stepName
             ? { ...s, status: 'completed' }
             : s
         )
-        updatedLogs.push(`✔ Completed step: ${name}`)
+        updatedLogs.push(`✔ Completed: ${stepName}`)
       } else if (errorMsg) {
         updatedSteps = updatedSteps.map(s => 
-          s.id === agentId || s.role === role
+          s.id === agentId || s.role === role || s.name === stepName
             ? { ...s, status: 'failed' }
             : s
         )
         updatedLogs.push(`✗ Error: ${errorMsg}`)
       } else {
-        updatedSteps = updatedSteps.map(s => 
-          s.id === agentId || s.role === role
-            ? { ...s, status: 'running' }
-            : s
-        )
-        updatedLogs.push(`▶ Starting step: ${name}`)
+        const stepExists = updatedSteps.some(s => s.id === agentId || s.role === role || s.name === stepName)
+        if (stepExists) {
+          updatedSteps = updatedSteps.map(s => 
+            s.id === agentId || s.role === role || s.name === stepName
+              ? { ...s, status: 'running' }
+              : s
+          )
+        } else {
+          updatedSteps.push({
+            id: agentId,
+            position: updatedSteps.length + 1,
+            name: stepName,
+            role: role || 'Agent',
+            status: 'running'
+          })
+        }
+        updatedLogs.push(`▶ Starting step: ${stepName}`)
       }
 
       return {
@@ -194,7 +249,7 @@ export default function TerminalPage() {
       return {
         ...m,
         status: 'failed',
-        logs: [...(m.logs || []), `✗ Pipeline failed to complete: ${payload.data?.error || 'Unknown failure'}`]
+        logs: [...(m.logs || []), `✗ Pipeline failed: ${payload.data?.error || 'Unknown failure'}`]
       }
     }))
   }, [])
@@ -228,6 +283,7 @@ export default function TerminalPage() {
 
   const handleSocketBrowserScreenshot = useCallback((payload: any) => {
     if (payload.data?.screenshot) {
+      setBrowserScreenshot(payload.data.screenshot)
       setActiveArtifact({
         id: `screenshot-${payload.runId}`,
         name: 'Live Browser View',
@@ -277,10 +333,6 @@ export default function TerminalPage() {
     }))
   }, [])
 
-  const handleSocketAnnualNudge = useCallback((payload: any) => {
-    toastSuccess('Exclusive Offer', 'Upgrade to our annual plan and save 20%!')
-  }, [toastSuccess])
-
   useEffect(() => {
     if (!session?.token) {
       if (socketRef.current) {
@@ -313,23 +365,8 @@ export default function TerminalPage() {
     socket.on('integration_required', handleSocketIntegrationRequired)
     socket.on('background_mode_started', handleSocketBackgroundModeStarted)
     socket.on('billing_required', handleSocketBillingRequired)
-    socket.on('annual_nudge', handleSocketAnnualNudge)
 
     return () => {
-      socket.off('connect', handleSocketConnect)
-      socket.off('task:start', handleSocketTaskStart)
-      socket.off('task:step', handleSocketTaskStep)
-      socket.off('task:progress', handleSocketTaskProgress)
-      socket.off('task:completed', handleSocketTaskCompleted)
-      socket.off('task:failed', handleSocketTaskFailed)
-      socket.off('permission:required', handleSocketPermissionRequired)
-      socket.off('artifact:created', handleSocketArtifactCreated)
-      socket.off('action:journaled', handleSocketActionJournaled)
-      socket.off('browser:screenshot', handleSocketBrowserScreenshot)
-      socket.off('integration_required', handleSocketIntegrationRequired)
-      socket.off('background_mode_started', handleSocketBackgroundModeStarted)
-      socket.off('billing_required', handleSocketBillingRequired)
-      socket.off('annual_nudge', handleSocketAnnualNudge)
       socket.disconnect()
       socketRef.current = null
     }
@@ -347,8 +384,7 @@ export default function TerminalPage() {
     handleSocketBrowserScreenshot,
     handleSocketIntegrationRequired,
     handleSocketBackgroundModeStarted,
-    handleSocketBillingRequired,
-    handleSocketAnnualNudge
+    handleSocketBillingRequired
   ])
 
   useEffect(() => {
@@ -357,34 +393,18 @@ export default function TerminalPage() {
     }
   }, [currentRunId])
 
-
-  // Gating & Palette Open state
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  // UI state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false)
   const [isInputFocused, setIsInputFocused] = useState(false)
+  const [attachment, setAttachment] = useState<MultimodalAttachment | null>(null)
 
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
-  const isAtBottomRef = useRef<boolean>(true)
-
-  const handleScroll = useCallback(() => {
-    const el = scrollContainerRef.current
-    if (!el) return
-    const threshold = 50
-    const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= threshold
-    isAtBottomRef.current = isAtBottom
-  }, [])
-
   const inputBarRef = useRef<any>(null)
 
-  // Multimodal attachment (file, URL, voice)
-  const [attachment, setAttachment] = useState<MultimodalAttachment | null>(null)
-
-  // Contextual Greeting & Subtitle Rotation
+  // Subtitle rotation for friendly assistant placeholder
   const [subtitleIndex, setSubtitleIndex] = useState(0)
-  const [connectedServices, setConnectedServices] = useState<string[]>([])
-
   const PLACEHOLDER_ROTATION = [
     "Upload a spreadsheet to analyse or start one from scratch",
     "What emails need your attention today?",
@@ -397,347 +417,47 @@ export default function TerminalPage() {
   const [activeMode, setActiveMode] = useState<ModeChip>(null)
 
   const MODE_CHIPS: { id: ModeChip; label: string; placeholder: string }[] = [
-    { id: 'web', label: '🌐 Web', placeholder: 'Search the web for...' },
+    { id: 'web', label: '🌐 Web Research', placeholder: 'Research the market for...' },
     { id: 'spreadsheet', label: '📊 Spreadsheet', placeholder: 'Build a spreadsheet that...' },
-    { id: 'code', label: '💻 Code', placeholder: 'Write a script that...' },
-    { id: 'email', label: '✉️ Email', placeholder: 'Draft an email to...' },
-    { id: 'calendar', label: '📅 Calendar', placeholder: 'Schedule a meeting for...' },
+    { id: 'code', label: '💻 Code & Script', placeholder: 'Write a script that...' },
+    { id: 'email', label: '✉️ Draft Email', placeholder: 'Draft an email to...' },
+    { id: 'calendar', label: '📅 Plan Schedule', placeholder: 'Plan a schedule for...' },
   ]
 
   useEffect(() => {
     const interval = setInterval(() => {
       setSubtitleIndex(prev => (prev + 1) % PLACEHOLDER_ROTATION.length)
-    }, 4000)
+    }, 4500)
     return () => clearInterval(interval)
-  }, [])
+  }, [PLACEHOLDER_ROTATION.length])
 
-  // Caching utilities
-  const getCached = useCallback((key: string, ttlSeconds = 300) => {
-    if (typeof window === 'undefined') return null
-    try {
-      const dataStr = localStorage.getItem(`chatbolt_cache_${key}`)
-      if (!dataStr) return null
-      const entry = JSON.parse(dataStr)
-      const ageSeconds = (Date.now() - entry.timestamp) / 1000
-      if (ageSeconds < ttlSeconds) {
-        return entry.value
-      }
-    } catch {}
-    return null
-  }, [])
-
-  const setCached = useCallback((key: string, value: any) => {
-    if (typeof window === 'undefined') return
-    try {
-      const entry = { value, timestamp: Date.now() }
-      localStorage.setItem(`chatbolt_cache_${key}`, JSON.stringify(entry))
-    } catch {}
-  }, [])
-
-  // Mount-time unified preloader with Promise.allSettled and Cache-First policy
+  // Mount session resolver
   useEffect(() => {
-    const runPrefetch = async () => {
-      // 1. Resolve session first
-      const s = await getSession()
-      if (!s) return
-      setSession(s)
-
-      // 2. Load from cache first for instant rendering
-      const cachedProfile = getCached('profile')
-      const cachedIntegrations = getCached('integrations')
-      const cachedActiveRun = getCached('activeRuns')
-
-      if (cachedProfile) {
-        setSession((prev: any) => prev ? { ...prev, tenant: cachedProfile.tenant } : null)
-      }
-      if (cachedIntegrations) {
-        const active = (cachedIntegrations.plugins || cachedIntegrations.integrations || [])
-          .filter((i: any) => i.connected)
-          .map((i: any) => i.service_name || i.name)
-        setConnectedServices(active)
-      }
-      if (cachedActiveRun && cachedActiveRun.run) {
-        setCurrentRunId(cachedActiveRun.run.id)
-        setCurrentWorkflowId(cachedActiveRun.run.workflow_id)
-        setMessages(prev => prev.length === 0 ? [
-          { id: 'rehydrated-user-msg', role: 'user', content: cachedActiveRun.run.prompt },
-          {
-            id: 'rehydrated-assistant-msg',
-            role: 'assistant',
-            isTask: true,
-            status: cachedActiveRun.run.status,
-            runId: cachedActiveRun.run.id,
-            workflowId: cachedActiveRun.run.workflow_id,
-            steps: cachedActiveRun.steps,
-            logs: ['⚡ Re-connecting to active task pipeline…'],
-            progress: cachedActiveRun.run.status === 'completed' ? 100 : 50,
-            taskReceipt: cachedActiveRun.run.task_receipt
-          }
-        ] : prev)
-      }
-
-      // 3. Fire API calls in parallel (eliminates waterfall)
-      try {
-        const [historyRes, integrationsRes, billingRes, suggestionsRes, activeRunsRes, profileRes] = await Promise.allSettled([
-          api.tasks.history(),
-          api.plugins.list(),
-          api.billing.usage(),
-          api.suggestions.get(),
-          api.tasks.active(),
-          api.auth.me()
-        ])
-
-        // 4. Distribute and cache results
-        if (historyRes.status === 'fulfilled') {
-          setCached('history', historyRes.value)
-        }
-        if (integrationsRes.status === 'fulfilled') {
-          const val = integrationsRes.value
-          setCached('integrations', val)
-          const active = (val.plugins || (val as any).integrations || [])
-            .filter((i: any) => i.connected)
-            .map((i: any) => i.service_name || i.name)
-          setConnectedServices(active)
-        }
-        if (billingRes.status === 'fulfilled') {
-          setCached('billing', billingRes.value)
-        }
-        if (suggestionsRes.status === 'fulfilled') {
-          setCached('suggestions', suggestionsRes.value)
-        }
-        if (profileRes.status === 'fulfilled' && profileRes.value?.tenant) {
-          const profile = profileRes.value
-          setCached('profile', profile)
-          setSession((prev: any) => prev ? { ...prev, tenant: profile.tenant } : null)
-          saveSession(s.token, profile.tenant)
-        }
-        if (activeRunsRes.status === 'fulfilled') {
-          const res = activeRunsRes.value
-          setCached('activeRuns', res)
-          if (res.run) {
-            setCurrentRunId(res.run.id)
-            setCurrentWorkflowId(res.run.workflow_id)
-            setMessages([
-              { id: 'rehydrated-user-msg', role: 'user', content: res.run.prompt },
-              {
-                id: 'rehydrated-assistant-msg',
-                role: 'assistant',
-                isTask: true,
-                status: res.run.status,
-                runId: res.run.id,
-                workflowId: res.run.workflow_id,
-                steps: res.steps,
-                logs: ['⚡ Re-connecting to active task pipeline…'],
-                progress: res.run.status === 'completed' ? 100 : 50,
-                taskReceipt: res.run.task_receipt
-              }
-            ])
-
-            const activeStatus = res.run.status.toLowerCase()
-            if (activeStatus !== 'completed' && activeStatus !== 'failed' && activeStatus !== 'cancelled') {
-              const controller = new AbortController()
-              abortRef.current = controller
-              const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
-              const response = await fetch(`${baseUrl}/workflows/${res.run.workflow_id}/runs/${res.run.id}/stream`, {
-                headers: { 'Authorization': `Bearer ${s.token}` },
-                signal: controller.signal
-              })
-              if (response.ok) {
-                processSSEStream(response, 'rehydrated-assistant-msg', (runId) => {
-                  loadArtifactsForRun(runId)
-                })
-              }
-            } else {
-              loadArtifactsForRun(res.run.id)
-            }
-          }
-        }
-      } catch (err) {
-        console.error('[Terminal Preload] Fetch error:', err)
-      }
-    }
-
-    runPrefetch()
+    getSession().then(s => {
+      if (s) setSession(s)
+    })
   }, [])
 
-  const getUserGreetingName = () => {
-    if (session?.tenant?.name) return session.tenant.name
-    if (session?.tenant?.email) {
-      const emailName = session.tenant.email.split('@')[0]
-      return emailName.charAt(0).toUpperCase() + emailName.slice(1)
-    }
-    return ''
-  }
-
-  const getTimeBasedGreeting = () => {
-    const hr = new Date().getHours()
-    if (hr < 12) return 'Good morning'
-    if (hr < 17) return 'Good afternoon'
-    return 'Good evening'
-  }
-
-  const getDynamicWelcomeSuggestions = () => {
-    const suggestions: string[] = []
-    
-    if (connectedServices.includes('gmail')) {
-      suggestions.push(
-        "Read my latest unread emails and draft responses for review",
-        "Check my inbox for emails from clients and summarize action items"
-      )
-    }
-    if (connectedServices.includes('google-calendar') || connectedServices.includes('calendar')) {
-      suggestions.push(
-        "Look at my calendar events for tomorrow and prepare a prep report",
-        "Schedule a follow-up session with team members for next Monday"
-      )
-    }
-    if (connectedServices.includes('slack')) {
-      suggestions.push(
-        "Scan recent messages in my priority Slack channels for updates",
-        "Draft a progress update message and send it to our team channel"
-      )
-    }
-    if (connectedServices.includes('google-drive') || connectedServices.includes('drive')) {
-      suggestions.push(
-        "Search my Drive for the Q2 budget spreadsheet and analyze totals",
-        "Create a new document summarizing recent competitor strategies"
-      )
-    }
-    if (connectedServices.includes('notion')) {
-      suggestions.push(
-        "Retrieve my task backlog from Notion and list high priority items"
-      )
-    }
-    if (connectedServices.includes('airtable')) {
-      suggestions.push(
-        "Pull lead lists from Airtable and check company domains"
-      )
-    }
-    if (connectedServices.includes('jira')) {
-      suggestions.push(
-        "Check my assigned Jira issues and draft status updates for each"
-      )
-    }
-
-    const defaults = [
-      "Research top competitor startups and compile a spreadsheet comparison",
-      "Filter failed items from this sales CSV and email a summary report",
-      "Check our repository for security leaks and commit fixes"
-    ]
-
-    const combined = [...suggestions, ...defaults]
-    return Array.from(new Set(combined)).slice(0, 3)
-  }
-
-  // Fetch session and check ?prefill query parameter on load
+  // Auto-scroll when messages update
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search)
-      const prefill = params.get('prefill')
-      if (prefill) {
-        setInputText(decodeURIComponent(prefill))
-      }
-    }
-  }, [])
-
-  // Load morning briefing on mount/session check if no messages (Phase 5)
-  useEffect(() => {
-    if (session && messages.length === 0) {
-      // Check if briefing was already shown in this browser session
-      const shownKey = `briefing-shown-${session.tenant?.id || 'default'}-${new Date().toDateString()}`
-      if (sessionStorage.getItem(shownKey)) return
-
-      const fetchBriefing = async () => {
-        try {
-          const res = await api.integrations.briefing()
-          if (res.briefing) {
-            sessionStorage.setItem(shownKey, 'true')
-            const b = res.briefing
-            const greetingText = `### ${b.greeting || 'Good morning'}\nToday is **${b.date}**.\n\n${b.summary || ''}\n\n`
-            const sectionsText = (b.sections || []).map((s: any) => {
-              return `#### ${s.icon} ${s.title}\n${s.content}`
-            }).join('\n\n')
-            const actionsText = b.suggested_actions && b.suggested_actions.length > 0
-              ? `\n\n**Suggested actions for today:**\n` + b.suggested_actions.map((act: string) => `- ${act}`).join('\n')
-              : ''
-            
-            const fullContent = greetingText + sectionsText + actionsText
-            
-            setMessages(() => [
-              {
-                id: 'morning-briefing',
-                role: 'assistant',
-                content: fullContent,
-                isTyping: false
-              }
-            ])
-          }
-        } catch (err: any) {
-          console.warn('[Briefing] Failed to fetch morning briefing:', err.message)
-        }
-      }
-      fetchBriefing()
-    }
-  }, [session, messages.length])
-
-  // Auto-scroll to bottom of thread on message update
-  useEffect(() => {
-    if (isAtBottomRef.current) {
-      scrollRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }
+    scrollRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  // Global keydown listeners for Command Palette and Escape to Cancel
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Cmd+K or Ctrl+K to toggle Command Palette
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setIsCommandPaletteOpen(prev => !prev)
-      }
-
-      // Escape to prompt task cancellation
-      if (e.key === 'Escape') {
-        const runningTask = messages.find(m => m.isTask && (m.status === 'executing' || m.status === 'planning' || m.status === 'waiting' || m.status === 'running'))
-        if (runningTask && runningTask.runId) {
-          e.preventDefault()
-          setMessages(prev => {
-            if (prev.some(m => m.id === 'cancel-confirmation')) return prev
-            return [
-              ...prev,
-              {
-                id: 'cancel-confirmation',
-                role: 'assistant',
-                content: 'Cancel this task?',
-                isTask: true,
-                status: 'cancel_confirmation',
-                runId: runningTask.runId
-              }
-            ]
-          })
-        }
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [messages])
-
-  // Custom SSE Streaming processor
+  // SSE Stream processor
   const processSSEStream = useCallback(async (
     response: Response,
     assistantMsgId: string,
     onSuccessCallback?: (runId: string) => void
   ) => {
-    if (!response.body) throw new Error('Empty response stream.')
+    const reader = response.body?.getReader()
+    if (!reader) return
 
-    const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    let fullText = ''
+    let runId: string | null = null
 
     while (true) {
-      const { value, done } = await reader.read()
+      const { done, value } = await reader.read()
       if (done) break
 
       buffer += decoder.decode(value, { stream: true })
@@ -745,119 +465,71 @@ export default function TerminalPage() {
       buffer = lines.pop() || ''
 
       for (const line of lines) {
-        const trimmed = line.trim()
-        if (!trimmed || !trimmed.startsWith('data: ')) continue
+        if (!line.startsWith('data: ')) continue
+        const rawJson = line.slice(6).trim()
+        if (!rawJson) continue
 
-        const dataStr = trimmed.slice(6)
         try {
-          const data = JSON.parse(dataStr)
+          const parsed = JSON.parse(rawJson)
 
-          switch (data.type) {
-            case 'run_snapshot':
-              setCurrentRunId(data.runId)
-              setMessages(prev => {
-                const userMsg = prev.find(m => m.role === 'user') || { id: 'user-msg', role: 'user', content: data.prompt || 'Autonomous Task' }
-                return [
-                  userMsg,
-                  {
-                    id: assistantMsgId,
-                    role: 'assistant',
-                    isTask: true,
-                    status: data.status,
-                    runId: data.runId,
-                    progress: data.progress,
-                    taskReceipt: data.task_receipt,
-                    steps: data.steps,
-                    logs: [`⚡ Connected to active task session (${data.status}).`]
-                  }
-                ]
-              })
-              break
-
-            case 'delta':
-              fullText += data.delta
+          switch (parsed.type) {
+            case 'token': {
               setMessages(prev => prev.map(m =>
                 m.id === assistantMsgId
-                  ? { ...m, content: fullText, isTyping: true }
+                  ? { ...m, content: (m.content || '') + parsed.token, isTyping: true }
                   : m
               ))
               break
-
-            case 'done':
-              setMessages(prev => prev.map(m =>
-                m.id === assistantMsgId ? { ...m, isTyping: false } : m
-              ))
-              break
-
-            case 'needs_inputs':
+            }
+            case 'done': {
               setMessages(prev => prev.map(m =>
                 m.id === assistantMsgId
-                  ? { ...m, isTask: true, status: 'needs_inputs', taskConfig: data.parsed_config }
+                  ? { ...m, isTyping: false }
                   : m
               ))
               break
+            }
+            case 'task_launched': {
+              runId = parsed.run_id
+              setCurrentRunId(runId)
+              setCurrentWorkflowId(parsed.workflow_id)
 
-            case 'integration_required':
+              if (socketRef.current && runId) {
+                socketRef.current.emit('subscribe:run', { runId })
+              }
+
+              const initialSteps = (parsed.agents || []).map((a: any, idx: number) => ({
+                id: a.id,
+                position: a.position || idx + 1,
+                name: a.name || `Phase ${idx + 1}`,
+                role: a.role || 'Specialist',
+                status: 'pending' as const
+              }))
+
               setMessages(prev => prev.map(m =>
                 m.id === assistantMsgId
                   ? {
                       ...m,
-                      isTask: true,
-                      status: 'integration_required',
-                      taskConfig: {
-                        service: data.service,
-                        userMessage: data.userMessage,
-                        actionUrl: data.actionUrl || '/dashboard/plugins'
-                      }
-                    }
-                  : m
-              ))
-            case 'billing_required':
-              setMessages(prev => prev.map(m =>
-                m.id === assistantMsgId
-                  ? {
-                      ...m,
-                      isTask: true,
-                      status: 'billing_required',
-                      taskConfig: {
-                        userMessage: data.personalised_message || data.userMessage,
-                        actionUrl: data.upgrade_url || data.actionUrl || '/pricing',
-                        taskType: data.task_type
-                      }
-                    }
-                  : m
-              ))
-              break
-
-            case 'task_launched':
-              setCurrentRunId(data.run_id)
-              setCurrentWorkflowId(data.workflow_id)
-              setMessages(prev => prev.map(m =>
-                m.id === assistantMsgId
-                  ? {
-                      ...m,
-                      isTask: true,
-                      isTyping: false,
+                      runId,
+                      workflowId: parsed.workflow_id,
                       status: 'planning',
-                      runId: data.run_id,
-                      workflowId: data.workflow_id,
-                      steps: (data.agents || []).map((a: any) => ({
-                        ...a,
-                        status: 'pending'
-                      })),
-                      logs: ['⚡ Swarm execution pipeline initialized…']
+                      steps: initialSteps,
+                      progress: 5,
+                      logs: ['⚡ Workflow run enqueued in execution queue...'],
+                      isTyping: false
                     }
                   : m
               ))
               break
-
+            }
             case 'task_event': {
-              const event = data.event
+              const event = parsed.event || {}
               const evType = event.type
               const payload = event.data || {}
-              const runId = event.runId
+              const stepName = payload.name || payload.title || payload.stepName || payload.role || event.agentId || 'Autonomous Action'
 
-              if (evType === 'browser:screenshot' && payload.screenshot) {
+              if (payload.screenshot) {
+                setBrowserScreenshot(payload.screenshot)
                 setActiveArtifact({
                   id: `screenshot-${runId}`,
                   name: 'Live Browser View',
@@ -881,45 +553,40 @@ export default function TerminalPage() {
                 } else if (evType === 'agent_start') {
                   updatedStatus = 'executing'
                   updatedSteps = updatedSteps.map(s =>
-                    s.id === event.agentId || s.role === payload.role
+                    s.id === event.agentId || s.role === payload.role || s.name === stepName
                       ? { ...s, status: 'running' }
                       : s
                   )
-                  updatedLogs.push(`▶ Starting step: ${payload.name || event.agentId}`)
-
+                  updatedLogs.push(`▶ Starting step: ${stepName}`)
                 } else if (evType === 'agent_progress') {
                   if (payload.message) updatedLogs.push(`   ${payload.message}`)
-
                 } else if (evType === 'agent_waiting') {
                   updatedStatus = 'waiting'
                   updatedSteps = updatedSteps.map(s =>
                     s.id === event.agentId ? { ...s, status: 'waiting' } : s
                   )
-                  updatedLogs.push(`⏳ Execution paused — awaiting client permission`)
-
+                  updatedLogs.push(`⏳ Execution paused — awaiting client approval`)
                 } else if (evType === 'agent_done') {
                   updatedSteps = updatedSteps.map(s =>
-                    s.id === event.agentId || s.role === payload.role
+                    s.id === event.agentId || s.role === payload.role || s.name === stepName
                       ? { ...s, status: 'completed' }
                       : s
                   )
-                  updatedLogs.push(`✔ Completed step: ${payload.name || event.agentId}`)
-
+                  updatedLogs.push(`✔ Completed step: ${stepName}`)
                 } else if (evType === 'agent_error') {
                   updatedSteps = updatedSteps.map(s =>
-                    s.id === event.agentId || s.role === payload.role
+                    s.id === event.agentId || s.role === payload.role || s.name === stepName
                       ? { ...s, status: 'failed' }
                       : s
                   )
                   updatedLogs.push(`✗ Error: ${payload.message || 'unknown failure'}`)
-
                 } else if (evType === 'workflow_done') {
                   updatedStatus = 'completed'
                   updatedProgress = 100
                   updatedLogs.push(`🎉 Goal outcome completed successfully.`)
                   taskReceipt = payload.task_receipt
                   templateCandidate = payload.template_candidate
-                  onSuccessCallback?.(runId)
+                  onSuccessCallback?.(runId!)
                   
                   if (typeof window !== 'undefined') {
                     const bc = new BroadcastChannel('chatbolt-tasks')
@@ -929,27 +596,13 @@ export default function TerminalPage() {
 
                   addToast({
                     title: 'Task Completed',
-                    description: 'Process completed successfully.',
-                    runId,
+                    description: 'Workflow finished successfully.',
+                    runId: runId || undefined,
                     type: 'success'
                   })
-
                 } else if (evType === 'workflow_error') {
                   updatedStatus = 'failed'
                   updatedLogs.push(`✗ Pipeline failed to complete.`)
-                  
-                  if (typeof window !== 'undefined') {
-                    const bc = new BroadcastChannel('chatbolt-tasks')
-                    bc.postMessage({ type: 'task:failed', runId })
-                    bc.close()
-                  }
-
-                  addToast({
-                    title: 'Task Failed',
-                    description: payload.error || 'Process failed to complete.',
-                    runId,
-                    type: 'error'
-                  })
                 }
 
                 return { 
@@ -965,19 +618,15 @@ export default function TerminalPage() {
               break
             }
           }
-        } catch {
-          // Skip malformed lines
-        }
+        } catch {}
       }
     }
-  }, [])
-
+  }, [addToast])
 
   // Unified execution sender
   const handleExecute = async (promptText: string, extraInputs: Record<string, any> = {}) => {
     if (loading || !promptText.trim()) return
 
-    // Prepend attachment context if present
     let finalPrompt = promptText
     if (attachment) {
       const prefix = attachment.type === 'url'
@@ -986,7 +635,7 @@ export default function TerminalPage() {
         ? `[Image description — ${attachment.label}]:\n${attachment.content}\n\n---\n\n`
         : attachment.type === 'transcript'
         ? `[Voice input]:\n${attachment.content}\n\n---\n\n`
-        : `[File: ${attachment.label}]:\n${attachment.content}\n\n---\n\n`
+        : `[File context: ${attachment.label}]:\n${attachment.content}\n\n---\n\n`
       finalPrompt = prefix + promptText
       setAttachment(null)
     }
@@ -1014,15 +663,22 @@ export default function TerminalPage() {
         },
         body: JSON.stringify({
           prompt: finalPrompt,
-          session_id: sessionIdFromHistory(),
-          inputs: extraInputs
+          session_id: 'terminal-session-' + (session?.user?.id || 'default'),
+          inputs: {
+            ...extraInputs,
+            mode: interactionMode
+          }
         }),
         signal: abortRef.current.signal
       })
 
-      if (!response.ok) throw new Error('Network execution request failed.')
-      await processSSEStream(response, assistantMsgId, (runId) => {
-        loadArtifactsForRun(runId)
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null)
+        throw new Error(errorData?.error || errorData?.message || `Execution request failed (${response.status})`)
+      }
+
+      await processSSEStream(response, assistantMsgId, (rId) => {
+        loadArtifactsForRun(rId)
       })
     } catch (err: any) {
       if (err.name !== 'AbortError') {
@@ -1037,368 +693,397 @@ export default function TerminalPage() {
     }
   }
 
-  const sessionIdFromHistory = (): string => {
-    return 'terminal-session-' + (session?.user?.id || 'default')
-  }
+  // Handle selecting a run from the Left Panel
+  const handleSelectRun = useCallback(async (run: WorkflowRunItem) => {
+    setCurrentRunId(run.id)
+    setCurrentWorkflowId(run.workflow_id || null)
 
-  // Safety approval actions
-  const callWorkflowAction = async (msgIndex: number, action: 'approve' | 'reject') => {
-    const msg = messages[msgIndex]
-    if (!msg.runId) return
+    // Load artifact for run
+    loadArtifactsForRun(run.id)
 
-    const newStatus = action === 'approve' ? 'executing' : 'cancelled'
-    setMessages(prev => prev.map((m, i) => i === msgIndex ? { ...m, status: newStatus } : m))
-
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
-      
-      let res;
-      if (action === 'approve') {
-        const waitingStep = msg.steps?.find((s: any) => s.status === 'waiting')
-        const actionId = waitingStep?.id || 'default'
-        res = await fetch(`${baseUrl}/api/runs/${msg.runId}/actions/${actionId}/approve`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.token || ''}`
-          }
-        })
-      } else {
-        res = await fetch(`${baseUrl}/workflows/${msg.workflowId}/runs/${msg.runId}/${action}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.token || ''}`
-          }
-        })
+    // Reconstruct message thread for this run
+    setMessages([
+      {
+        id: `u-${run.id}`,
+        role: 'user',
+        content: run.prompt || run.workflow_name
+      },
+      {
+        id: `a-${run.id}`,
+        role: 'assistant',
+        content: run.task_receipt || `Task status: ${run.status}`,
+        runId: run.id,
+        workflowId: run.workflow_id,
+        status: run.status,
+        taskReceipt: run.task_receipt,
+        progress: run.status === 'completed' ? 100 : undefined,
+        logs: [`Task "${run.workflow_name}" loaded from history.`]
       }
-      
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error || 'Action failed.')
-      toastSuccess(
-        action === 'approve' ? 'Authorized' : 'Cancelled',
-        action === 'approve' ? 'Execution resumed.' : 'Task run terminated.'
-      )
-    } catch (err: any) {
-      toastError('Authorization action failed', err.message)
-    }
-  }
+    ])
 
-  // Execution cancellation
-  const handleCancelRun = async (runId: string) => {
-    try {
-      await api.workflows.cancelRun(runId)
-      setMessages(prev => prev.map(m =>
-        m.runId === runId ? { ...m, status: 'cancelled', logs: [...(m.logs || []), '✗ Swarm cancelled by user'] } : m
-      ).filter(m => m.status !== 'cancel_confirmation'))
-      toastSuccess('Cancelled', 'Execution has been terminated.')
-    } catch (err: any) {
-      toastError('Cancellation failed', err.message)
-    }
-  }
+    // Auto-switch to chat on mobile
+    setMobileTab('chat')
 
-  // Calibration Form submit
-  const handleCalibrationSubmit = async (msgIndex: number, values: Record<string, string>) => {
-    const msg = messages[msgIndex]
-    if (!msg.content || loading) return
+    toastInfo('Session Loaded', `Loaded "${run.workflow_name}"`)
+  }, [loadArtifactsForRun, toastInfo])
 
-    setLoading(true)
-    setMessages(prev => prev.map((m, i) => i === msgIndex ? { ...m, status: 'planning' } : m))
-
-    try {
-      await handleExecute(msg.content, values)
-    } catch (err: any) {
-      toastError('Failed to launch task', err.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleDismissCancel = (msgIndex: number) => {
-    setMessages(prev => prev.filter((_, i) => i !== msgIndex))
-  }
-
-  const handleSelectTemplate = (templateText: string) => {
-    setInputText(templateText)
+  // Start fresh task
+  const handleNewTask = () => {
+    setCurrentRunId(null)
+    setCurrentWorkflowId(null)
+    setActiveArtifact(null)
+    setBrowserScreenshot(null)
+    setMessages([])
+    setInputText('')
     setTimeout(() => {
-      inputBarRef.current?.selectPlaceholder()
+      inputBarRef.current?.focus()
     }, 50)
   }
 
-  const isDark = theme === 'obsidian'
+  // Sync URL query params (?runId=... or ?view=sessions / ?drawer=sessions)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const runId = params.get('runId')
+    const view = params.get('view') || params.get('drawer')
+
+    if (view === 'sessions') {
+      setIsSessionsDrawerOpen(true)
+    }
+
+    if (runId) {
+      api.workflows.listRuns({ limit: 50 }).then(res => {
+        const found = (res.runs || []).find((r: any) => r.id === runId)
+        if (found) {
+          handleSelectRun(found)
+        }
+      }).catch(err => {
+        console.warn('Could not auto-load run from query param:', err)
+      })
+    }
+  }, [handleSelectRun])
+
+  // Current active executing message
+  const activeMessage = messages[messages.length - 1]
+  const isExecuting = loading || activeMessage?.status === 'executing' || activeMessage?.status === 'planning'
+  const currentLogs = activeMessage?.logs || []
+  const currentSteps = activeMessage?.steps || []
+  const currentProgress = activeMessage?.progress || (isExecuting ? 30 : 0)
+
+  // Overall operational status
+  const currentOperationalStatus: OperationalStatus = isExecuting 
+    ? 'active' 
+    : activeMessage?.status === 'completed' 
+    ? 'nominal' 
+    : activeMessage?.status === 'failed' 
+    ? 'fault' 
+    : 'idle'
 
   return (
-    <div className={`h-screen flex text-[13px] overflow-hidden ${
-      isDark ? 'bg-[#0C0C0E] text-zinc-100' : 'bg-white text-zinc-800'
-    }`}>
-      <style>{`
-        @media (max-width: 768px) {
-          .main-terminal-column {
-            width: 100% !important;
-          }
-          .artifact-panel-wrapper {
-            display: contents !important;
-          }
-        }
-      `}</style>
-      
-      {/* Main Terminal Column (55% or 100% depending on artifact open status) */}
-      <div className={`main-terminal-column flex flex-col h-full relative transition-all duration-300 ${
-        activeArtifact ? 'w-[55%]' : 'w-full'
+    <div className="flex flex-col md:flex-row h-full w-full overflow-hidden bg-background text-primary">
+      {/* Mobile Top Navigation Tabs (< 768px) */}
+      <div className="flex md:hidden items-center justify-around border-b border-border bg-surface px-2 py-1.5 shrink-0 z-20">
+        <button
+          onClick={() => setIsSessionsDrawerOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer"
+          aria-label="Open Tasks and Sessions Drawer"
+        >
+          <Clock size={13} />
+          <span>Sessions</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('chat')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
+            mobileTab === 'chat' ? 'bg-surface-elevated text-primary' : 'text-secondary'
+          }`}
+          aria-label="View Conversation Thread"
+        >
+          <Bot size={13} />
+          <span>Chat</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('agent')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
+            mobileTab === 'agent' ? 'bg-surface-elevated text-primary' : 'text-secondary'
+          }`}
+          aria-label="View Live Agent Telemetry"
+        >
+          <Eye size={13} className={isExecuting ? 'text-signal-blue' : ''} />
+          <span>Agent View</span>
+          {isExecuting && <span className="w-1.5 h-1.5 rounded-full bg-signal-blue animate-pulse" />}
+        </button>
+      </div>
+
+      {/* Slide-over Drawer for Tasks & Sessions */}
+      <TaskSessionListPanel
+        activeRunId={currentRunId}
+        onSelectRun={handleSelectRun}
+        onNewTask={handleNewTask}
+        isExecuting={isExecuting}
+        isOpen={isSessionsDrawerOpen}
+        onClose={() => setIsSessionsDrawerOpen(false)}
+      />
+
+      {/* ================= PRIMARY CENTER PANEL: CONVERSATION THREAD ================= */}
+      <div className={`${
+        mobileTab === 'chat' ? 'flex flex-1 flex-col min-w-0 h-full relative border-r border-border bg-background' : 'hidden md:flex flex-1 flex-col min-w-0 h-full relative border-r border-border bg-background'
       }`}>
-        
-        {/* Header toolbar */}
-        <header className={`px-6 py-4 flex items-center justify-between border-b ${
-          isDark ? 'border-white/[0.05] bg-[#0C0C0E]' : 'border-zinc-200 bg-white'
-        }`}>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#534AB7] to-[#7B72F0] flex items-center justify-center text-white font-black shadow-md shadow-[#534AB7]/10">
-              <Bot size={15} />
+        {/* Top Control Bar with Mode Separation */}
+        <header className="h-12 px-4 border-b border-border bg-surface flex items-center justify-between shrink-0 z-10">
+          <div className="flex items-center gap-2.5">
+            {/* Slide-out Sessions Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSessionsDrawerOpen(true)}
+              className="h-7 px-2.5 text-xs gap-1.5 font-medium text-secondary hover:text-primary"
+              title="Open Tasks & Sessions Drawer"
+              aria-label="Open sessions drawer"
+            >
+              <Clock size={13} className="text-secondary" />
+              <span>Sessions</span>
+            </Button>
+
+            {/* Mode Switcher (Requirement 5) */}
+            <div className="flex items-center p-0.5 bg-surface-subtle border border-border-subtle rounded-[6px] text-xs">
+              <button
+                onClick={() => {
+                  setInteractionMode('assistant')
+                  toastInfo('Mode Switched', 'Single Assistant Mode: Clean, direct responses without swarm overhead.')
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-semibold transition-all cursor-pointer ${
+                  interactionMode === 'assistant'
+                    ? 'bg-surface text-primary shadow-xs'
+                    : 'text-secondary hover:text-primary'
+                }`}
+                aria-label="Switch to Personal Assistant Mode"
+              >
+                <User size={13} className={interactionMode === 'assistant' ? 'text-signal-blue' : ''} />
+                <span>Personal Assistant</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setInteractionMode('swarm')
+                  toastInfo('Mode Switched', 'Advanced Swarm Mode: Multi-agent team orchestration pipeline.')
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-semibold transition-all cursor-pointer ${
+                  interactionMode === 'swarm'
+                    ? 'bg-surface text-primary shadow-xs'
+                    : 'text-secondary hover:text-primary'
+                }`}
+                aria-label="Switch to Advanced Swarm Mode"
+              >
+                <Users size={13} className={interactionMode === 'swarm' ? 'text-signal-blue' : ''} />
+                <span>Advanced Swarm</span>
+              </button>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-[12px] font-black uppercase tracking-widest text-white">
-                  {TERMINAL_STRINGS.headerTitle}
-                </h2>
-                <StreakBadge streak={session?.tenant?.current_streak} />
-              </div>
-              <p className="text-[9px] font-medium tracking-wider text-zinc-500">
-                {TERMINAL_STRINGS.headerSubtitle}
-              </p>
-            </div>
+
+            <StatusBadge 
+              status={currentOperationalStatus}
+              pulse={isExecuting}
+              size="sm"
+            />
           </div>
 
+          {/* Right Bar Controls */}
           <div className="flex items-center gap-2">
-            {/* History Toggle Button */}
-            <button
-              onClick={() => setIsHistoryOpen(prev => !prev)}
-              className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                isDark
-                  ? 'bg-[#141418] border-white/[0.05] text-zinc-400 hover:text-white'
-                  : 'bg-zinc-100 border-zinc-200 text-zinc-600 hover:text-black'
-              }`}
-              title="View task history"
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleNewTask}
+              className="h-7 px-2.5 text-xs gap-1 font-semibold"
+              aria-label="Start new task"
             >
-              <Clock size={14} />
-            </button>
+              <Plus size={13} />
+              <span>New Task</span>
+            </Button>
 
-            {/* Theme Toggle Button */}
-            <button
-              onClick={() => setTheme(t => t === 'obsidian' ? 'arctic' : 'obsidian')}
-              className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                isDark
-                  ? 'bg-[#141418] border-white/[0.05] text-zinc-400 hover:text-white'
-                  : 'bg-zinc-100 border-zinc-200 text-zinc-600 hover:text-black'
-              }`}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="h-7 px-2 text-xs text-muted hover:text-primary hidden sm:flex items-center gap-1"
+              title="Command Palette (Ctrl+K)"
+              aria-label="Open command palette"
             >
-              {isDark ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-surface-subtle border border-border-subtle rounded text-muted">
+                ⌘K
+              </kbd>
+            </Button>
+
+            {/* Toggle Right Agent View */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsRightPanelCollapsed(!isRightPanelCollapsed)}
+              className="h-7 w-7 p-0 text-secondary hover:text-primary hidden md:inline-flex"
+              title={isRightPanelCollapsed ? "Show Agent View" : "Hide Agent View"}
+              aria-label={isRightPanelCollapsed ? "Show Agent View" : "Hide Agent View"}
+            >
+              {isRightPanelCollapsed ? <PanelRight size={15} /> : <PanelRightClose size={15} />}
+            </Button>
           </div>
         </header>
 
-        {/* Messages thread / Welcome view */}
+        {/* Chat Stream / Empty State */}
         <div 
           ref={scrollContainerRef}
-          onScroll={handleScroll}
-          className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar"
+          className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-6"
         >
           {messages.length === 0 ? (
-            <div className="max-w-2xl mx-auto text-center py-16 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {/* Main headline */}
-              <div className="space-y-4">
-                <h1 className={`text-center tracking-tight leading-tight text-[32px] font-[600] ${
-                  isDark ? 'text-white' : 'text-zinc-900'
-                }`}>
-                  {(() => {
-                    const greeting = getTimeBasedGreeting()
-                    const name = getUserGreetingName()
-                    return name
-                      ? `${greeting}, ${name.split(' ')[0]}`
-                      : `${greeting}`
-                  })()}
+            <div className="max-w-2xl mx-auto text-center py-12 md:py-20 space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-3">
+                <div className="w-12 h-12 rounded-xl bg-signal-blue/10 border border-signal-blue/30 mx-auto flex items-center justify-center text-signal-blue shadow-sm">
+                  {interactionMode === 'assistant' ? <Bot size={24} /> : <Users size={24} />}
+                </div>
+                <h1 className="text-2xl font-bold tracking-tight text-primary">
+                  {interactionMode === 'assistant' 
+                    ? 'How can your assistant help today?' 
+                    : 'Dispatch an Autonomous Multi-Agent Swarm'}
                 </h1>
-                <p className={`text-sm transition-all duration-500 ${
-                  isDark ? 'text-zinc-500' : 'text-zinc-400'
-                }`}>
-                  {activeMode
-                    ? MODE_CHIPS.find(c => c.id === activeMode)?.placeholder
-                    : PLACEHOLDER_ROTATION[subtitleIndex]
-                  }
+                <p className="text-xs text-secondary max-w-md mx-auto leading-relaxed">
+                  {interactionMode === 'assistant'
+                    ? PLACEHOLDER_ROTATION[subtitleIndex]
+                    : 'State your complex goal. The orchestrator will assemble specialized agents, execute tools deterministically, and deliver verifiable outcomes.'}
                 </p>
               </div>
 
-
-
-              {/* Suggestion cards */}
-              <div className="flex flex-col gap-2.5">
-                {getDynamicWelcomeSuggestions().map((suggestion, idx) => (
+              {/* Dynamic Suggestions */}
+              <div className="flex flex-col gap-2 max-w-lg mx-auto pt-2">
+                {[
+                  "Draft an outreach email to a venture founder regarding our seed round",
+                  "Research top open-source autonomous agent architectures in 2026",
+                  "Create a quarterly budget model with revenue and headcount projections",
+                  "Audit our repository for exposed API keys and security weaknesses"
+                ].map((sug, idx) => (
                   <button
                     key={idx}
-                    onClick={() => handleExecute(suggestion)}
-                    className={`group px-4 py-3.5 rounded-xl border text-left text-[13px] font-medium transition-all hover:scale-[1.01] cursor-pointer flex items-center justify-between ${
-                      isDark
-                        ? 'bg-zinc-900/60 hover:bg-zinc-900 border-white/[0.06] hover:border-white/[0.12] text-zinc-300 hover:text-white'
-                        : 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 hover:border-zinc-300 text-zinc-700'
-                    }`}
+                    onClick={() => {
+                      setInputText(sug)
+                      handleExecute(sug)
+                    }}
+                    className="p-3 rounded-[6px] border border-border-subtle bg-surface hover:bg-surface-elevated text-left text-xs text-primary transition-all flex items-center justify-between group cursor-pointer shadow-2xs hover:border-border"
                   >
-                    <span>{suggestion}</span>
-                    <svg className="w-3.5 h-3.5 text-zinc-600 group-hover:text-[#534AB7] group-hover:translate-x-0.5 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                    </svg>
+                    <span className="font-medium truncate pr-2">{sug}</span>
+                    <ArrowUpRight size={14} className="text-muted group-hover:text-signal-blue shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="max-w-[900px] w-full mx-auto">
-              {(() => {
-                const displayedMessages = messages.length > 200 ? messages.slice(-100) : messages
-                return (
-                  <ChatThread
-                    messages={displayedMessages}
-                    onApprovePermission={(idx) => {
-                      const originalIndex = messages.length > 200 ? (messages.length - 100 + idx) : idx
-                      callWorkflowAction(originalIndex, 'approve')
-                    }}
-                    onRejectPermission={(idx) => {
-                      const originalIndex = messages.length > 200 ? (messages.length - 100 + idx) : idx
-                      callWorkflowAction(originalIndex, 'reject')
-                    }}
-                    onCancelRun={handleCancelRun}
-                    onSubmitCalibration={(idx, values) => {
-                      const originalIndex = messages.length > 200 ? (messages.length - 100 + idx) : idx
-                      handleCalibrationSubmit(originalIndex, values)
-                    }}
-                    onDismissCancel={(idx) => {
-                      const originalIndex = messages.length > 200 ? (messages.length - 100 + idx) : idx
-                      handleDismissCancel(originalIndex)
-                    }}
-                  />
-                )
-              })()}
-              {messages.length > 0 && messages[messages.length - 1].role === 'assistant' && messages[messages.length - 1].status === 'completed' && (
-                <SuggestionChips
-                  taskName={messages[messages.length - 1].content || ''}
-                  taskOutput={(messages[messages.length - 1].logs || []).join('\n')}
-                  onSuggestionClick={(prompt) => { setInputText(prompt); handleExecute(prompt); }}
-                  className="mb-4"
-                />
-              )}
+            <div className="max-w-3xl w-full mx-auto">
+              <ChatThread
+                messages={messages as any}
+                onApprovePermission={(idx) => {}}
+                onRejectPermission={(idx) => {}}
+                onSubmitCalibration={(idx, vals) => {}}
+                onCancelRun={() => {
+                  abortRef.current?.abort()
+                  setLoading(false)
+                }}
+              />
               <div ref={scrollRef} />
             </div>
           )}
         </div>
 
-        {/* Input Bar */}
-        <footer className={`p-6 border-t ${
-          isDark ? 'border-white/[0.05] bg-[#0C0C0E]/50' : 'border-zinc-200 bg-white/50'
-        }`}>
-          <div className="max-w-3xl mx-auto">
-            <InputBar 
+        {/* Input Footer Area */}
+        <footer className="p-4 border-t border-border bg-surface shrink-0">
+          <div className="max-w-3xl mx-auto space-y-2.5">
+            <InputBar
               ref={inputBarRef}
-              value={inputText} 
-              onChange={setInputText} 
-              onSend={(txt) => handleExecute(txt)} 
+              value={inputText}
+              onChange={setInputText}
+              onSend={(txt) => handleExecute(txt)}
               disabled={loading}
-              placeholder={activeMode
-                ? MODE_CHIPS.find(c => c.id === activeMode)?.placeholder
-                : PLACEHOLDER_ROTATION[subtitleIndex]
+              placeholder={
+                activeMode
+                  ? MODE_CHIPS.find(c => c.id === activeMode)?.placeholder
+                  : interactionMode === 'assistant'
+                  ? 'Ask anything or instruct a task...'
+                  : 'Describe multi-agent goal...'
               }
               onFocus={() => setIsInputFocused(true)}
-              onBlur={() => {
-                // Short delay to allow click event on templates to execute
-                setTimeout(() => setIsInputFocused(false), 200)
-              }}
+              onBlur={() => setTimeout(() => setIsInputFocused(false), 200)}
             />
-            {/* Mode chips below input */}
-            <div className="flex items-center justify-start gap-1.5 flex-wrap mt-2.5">
+
+            {/* Quick Capability Chips */}
+            <div className="flex items-center gap-1.5 flex-wrap">
               {MODE_CHIPS.map(chip => (
                 <button
                   key={chip.id}
-                  onClick={() => {
-                    setActiveMode(prev => prev === chip.id ? null : chip.id)
-                  }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  onClick={() => setActiveMode(prev => prev === chip.id ? null : chip.id)}
+                  className={`px-2.5 py-1 rounded-[5px] text-[11px] font-medium border transition-all cursor-pointer ${
                     activeMode === chip.id
-                      ? 'bg-[#534AB7] text-white shadow-[0_0_10px_rgba(83,74,183,0.3)]'
-                      : isDark
-                        ? 'bg-white/[0.03] border border-white/[0.06] text-zinc-400 hover:text-white hover:border-white/10'
-                        : 'bg-zinc-100 border border-zinc-200 text-zinc-600 hover:bg-zinc-200'
+                      ? 'bg-signal-blue text-white border-signal-blue'
+                      : 'bg-surface-subtle border-border-subtle text-secondary hover:text-primary hover:bg-surface-elevated'
                   }`}
                 >
                   {chip.label}
                 </button>
               ))}
             </div>
-            {/* Multimodal toolbar — file, URL, voice */}
-            <div className="mt-3.5">
-              <MultimodalInput
-                attachment={attachment}
-                onAttach={setAttachment}
-                onRemove={() => setAttachment(null)}
-                disabled={loading}
-              />
-            </div>
+
+            {/* Multimodal Attachment Bar */}
+            <MultimodalInput
+              attachment={attachment}
+              onAttach={setAttachment}
+              onRemove={() => setAttachment(null)}
+              disabled={loading}
+            />
+
             <TemplateLibrary
-              visible={isInputFocused && messages.filter(m => m.role === 'user').length === 0 && !inputText}
-              onSelectTemplate={handleSelectTemplate}
+              visible={isInputFocused && messages.length === 0 && !inputText}
+              onSelectTemplate={(tmpl) => {
+                setInputText(tmpl)
+                setTimeout(() => inputBarRef.current?.focus(), 50)
+              }}
             />
           </div>
         </footer>
-
       </div>
 
-      {/* Sliding Artifact Panel (45%) */}
-      {activeArtifact && (
-        <div className="artifact-panel-wrapper w-[45%] h-full">
-          <ArtifactPanel
-            artifact={activeArtifact}
-            onClose={() => setActiveArtifact(null)}
+      {/* ================= 3. RIGHT PANEL: LIVE AGENT VIEW ================= */}
+      {!isRightPanelCollapsed && (
+        <div className={`${
+          mobileTab === 'agent' ? 'flex w-full h-full' : 'hidden md:block w-[380px] lg:w-[420px] h-full shrink-0 border-l border-border bg-surface transition-all duration-300'
+        }`}>
+          <AgentViewPanel
+            isExecuting={isExecuting}
+            currentStatus={activeMessage?.status || 'idle'}
+            progress={currentProgress}
+            logs={currentLogs}
+            steps={currentSteps}
+            activeArtifact={activeArtifact}
+            browserScreenshot={browserScreenshot}
+            currentTaskTitle={activeMessage?.content || 'Current Task'}
+            onClose={() => setIsRightPanelCollapsed(true)}
+            onSelectArtifact={(art) => setActiveArtifact(art)}
           />
         </div>
       )}
 
-      {/* Task Toast Notifications Overlay */}
+      {/* Overlays */}
       <TaskToast
         tasks={toasts}
         onDismiss={dismissToast}
         onViewTask={(runId) => loadArtifactsForRun(runId)}
       />
 
-      {/* History Slide-Out Panel */}
-      <HistoryPanel
-        isOpen={isHistoryOpen}
-        onClose={() => setIsHistoryOpen(false)}
-        onRerun={(prompt) => {
-          setInputText(prompt)
-          setIsHistoryOpen(false)
-          setTimeout(() => {
-            inputBarRef.current?.focus()
-          }, 50)
-        }}
-        onViewArtifact={(runId) => {
-          loadArtifactsForRun(runId)
-          setIsHistoryOpen(false)
-        }}
-      />
-
-      {/* Command Palette Overlay */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
+        onOpenHistory={() => setIsSessionsDrawerOpen(true)}
         onSelectShortcut={(prompt, autoSubmit) => {
           setInputText(prompt)
           if (autoSubmit && prompt) {
             handleExecute(prompt)
           } else {
-            setTimeout(() => {
-              inputBarRef.current?.focus()
-            }, 50)
+            setTimeout(() => inputBarRef.current?.focus(), 50)
           }
         }}
-        onOpenHistory={() => setIsHistoryOpen(true)}
       />
-
     </div>
   )
 }

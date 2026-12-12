@@ -76,11 +76,14 @@ export class SessionReplayService {
    * Records or caches a session replay step during agent execution
    */
   public recordReplayStep(runId: string, step: ReplayTimelineStep, metadata?: { tenantId?: string; teamId?: string; teamName?: string; missionGoal?: string }): void {
+    if (!metadata?.tenantId) {
+      throw new Error('tenantId is required in metadata to record replay step; fallback tenant identifiers are prohibited')
+    }
     let replay = this.inMemoryReplays.get(runId)
     if (!replay) {
       replay = {
         runId,
-        tenantId: metadata?.tenantId || '00000000-0000-0000-0000-000000000000',
+        tenantId: metadata.tenantId,
         teamId: metadata?.teamId,
         teamName: metadata?.teamName || 'Autonomous Workforce Squad',
         missionGoal: metadata?.missionGoal || 'Execute multi-agent autonomous mission',
@@ -124,6 +127,34 @@ export class SessionReplayService {
     }
 
     replay.durationMs += step.durationMs
+  }
+
+  /**
+   * Adds or appends a deliverable artifact to the session replay
+   */
+  public addDeliverable(runId: string, deliverable: { name: string; type: string; downloadUrl?: string; summary?: string; content?: any }): void {
+    const replay = this.inMemoryReplays.get(runId)
+    if (replay) {
+      const existingIdx = replay.deliverables.findIndex(d => d.name === deliverable.name)
+      if (existingIdx >= 0) {
+        replay.deliverables[existingIdx] = { ...replay.deliverables[existingIdx], ...deliverable }
+      } else {
+        replay.deliverables.push(deliverable)
+      }
+    }
+  }
+
+  /**
+   * Updates replay execution status
+   */
+  public updateReplayStatus(runId: string, status: 'running' | 'completed' | 'failed' | 'paused'): void {
+    const replay = this.inMemoryReplays.get(runId)
+    if (replay) {
+      replay.status = status
+      if (status === 'completed' || status === 'failed') {
+        replay.completedAt = new Date().toISOString()
+      }
+    }
   }
 
   /**
@@ -308,6 +339,7 @@ export class SessionReplayService {
 
     let runId: string | undefined
     let expiresAt: string | undefined
+    let shareTenantId: string | undefined
 
     if (shareRows.length > 0) {
       const share = shareRows[0]
@@ -315,6 +347,7 @@ export class SessionReplayService {
         throw new Error('Share link has expired')
       }
       runId = share.run_id
+      shareTenantId = share.tenant_id
       expiresAt = share.expires_at
 
       // Increment view count
@@ -324,6 +357,7 @@ export class SessionReplayService {
       for (const r of this.inMemoryReplays.values()) {
         if (r.shareInfo?.shareToken === shareToken) {
           runId = r.runId
+          shareTenantId = r.tenantId
           expiresAt = r.shareInfo.expiresAt
           r.shareInfo.viewCount += 1
           break
@@ -333,7 +367,7 @@ export class SessionReplayService {
 
     if (!runId) return null
 
-    const replay = this.inMemoryReplays.get(runId) || await this.getReplay(runId, '00000000-0000-0000-0000-000000000000')
+    const replay = this.inMemoryReplays.get(runId) || (shareTenantId ? await this.getReplay(runId, shareTenantId) : null)
     if (!replay) return null
 
     // 2. Strict PII & Token Scrubbing

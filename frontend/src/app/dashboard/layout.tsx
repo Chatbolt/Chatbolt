@@ -7,7 +7,7 @@ import { ToastProvider, useToast } from '@/components/ui/Toast'
 import { 
   Clock, Bot, Menu, X,
   FolderOpen, Search, Bell, Settings, FolderPlus,
-  Sliders, Database, Laptop, ChevronDown, PanelLeft, LayoutList, Plus, Zap,
+  Sliders, Database, Laptop, ChevronDown, ChevronRight, PanelLeft, LayoutList, Plus, Zap,
   SquarePen, Target, LayoutGrid, Library, ShieldCheck, XCircle, AlertCircle,
   Loader2, Check, Sun, Moon, Activity, Brain, Sparkles
 } from 'lucide-react'
@@ -151,9 +151,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function loadRecentTasks() {
       try {
-        const res = await api.workflows.listRuns({ limit: 10 })
+        const res = await api.workflows.listRuns({ limit: 15 })
         const runs = res.runs || []
-        setActiveRuns(runs.slice(0, 4))
+        setActiveRuns(runs.slice(0, 6))
 
         const completedRuns = runs.filter((r: any) => 
           r.status === 'completed' || r.status === 'COMPLETED' || r.status === 'failed' || r.status === 'FAILED'
@@ -401,11 +401,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center ${
                       isSidebarCollapsed ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'
-                    } bg-action-primary hover:bg-action-primary-hover text-white rounded-[6px] text-xs font-semibold transition-all no-underline w-full shadow-xs`}
+                    } bg-action-primary hover:bg-action-primary-hover text-action-primary-text rounded-[6px] text-xs font-semibold transition-all no-underline w-full shadow-xs`}
                     title={isSidebarCollapsed ? item.name : undefined}
                   >
                     <div className="relative flex items-center">
-                      <item.icon size={14} className="text-white shrink-0" />
+                      <item.icon size={14} className="text-action-primary-text shrink-0" />
                       {isTerminalItem && showTerminalBadge && isSidebarCollapsed && (
                         <div className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-signal-blue rounded-full animate-pulse" />
                       )}
@@ -497,14 +497,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </button>
             )}
 
-            {/* All tasks list */}
+            {/* Tasks & Sessions section in Main Sidebar */}
             {!isSidebarCollapsed && (
               <div className="pt-3 space-y-1.5 border-t border-border-subtle">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-secondary">
-                  <span>Recent Tasks</span>
-                  <button onClick={() => router.push('/dashboard/workspace')} className="text-secondary hover:text-primary cursor-pointer">
-                    <LayoutList size={11} />
-                  </button>
+                  <span>Tasks & Sessions</span>
+                  <Link 
+                    href="/dashboard/terminal?view=sessions" 
+                    className="text-secondary hover:text-primary transition-colors cursor-pointer"
+                    title="Open all sessions"
+                  >
+                    <Clock size={12} />
+                  </Link>
                 </div>
                 
                 <div className="space-y-0.5 pt-1">
@@ -512,25 +516,43 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <div className="text-[11px] text-muted italic px-2 py-1">No tasks logged.</div>
                   ) : (
                     activeRuns.map(run => {
-                      const isDone = ['completed', 'success'].includes((run.status || '').toLowerCase())
-                      const isFail = ['failed', 'error'].includes((run.status || '').toLowerCase())
+                      const normStatus = (run.status || '').toLowerCase()
+                      const isDone = ['completed', 'success', 'done'].includes(normStatus)
+                      const isFail = ['failed', 'error'].includes(normStatus)
+                      const isRunning = ['running', 'executing', 'planning', 'in_progress'].includes(normStatus)
+                      const isNeedsInput = ['waiting', 'needs_input', 'gated', 'permission_required', 'paused'].includes(normStatus)
+                      
                       return (
                         <Link 
                           key={run.id}
-                          href="/dashboard/workspace"
-                          className="flex items-center gap-2 text-xs font-medium text-secondary hover:text-primary truncate no-underline py-1 px-2 rounded hover:bg-surface-subtle transition-all"
+                          href={`/dashboard/terminal?runId=${run.id}`}
+                          className="flex items-center gap-2 text-xs font-medium text-secondary hover:text-primary truncate no-underline py-1.5 px-2 rounded-[5px] hover:bg-surface-subtle transition-all group"
+                          title={run.workflow_name || run.prompt || 'Task'}
                         >
-                          {isDone ? (
-                            <Check size={12} className="text-emerald-600 shrink-0" />
+                          {isRunning ? (
+                            <span className="w-2 h-2 rounded-full bg-signal-blue animate-pulse shrink-0" />
+                          ) : isNeedsInput ? (
+                            <span className="w-2 h-2 rounded-full bg-signal-orange animate-pulse shrink-0" />
+                          ) : isDone ? (
+                            <span className="w-2 h-2 rounded-full bg-signal-green shrink-0" />
                           ) : isFail ? (
-                            <XCircle size={12} className="text-red-600 shrink-0" />
+                            <span className="w-2 h-2 rounded-full bg-signal-red shrink-0" />
                           ) : (
-                            <Loader2 size={12} className="text-sky-600 animate-spin shrink-0" />
+                            <span className="w-2 h-2 rounded-full bg-muted shrink-0" />
                           )}
-                          <span className="truncate">{run.workflow_name || 'Autonomous Task'}</span>
+                          <span className="truncate group-hover:text-primary transition-colors">{run.workflow_name || run.prompt || 'Autonomous Task'}</span>
                         </Link>
                       )
                     })
+                  )}
+                  {activeRuns.length > 0 && (
+                    <Link
+                      href="/dashboard/terminal?view=sessions"
+                      className="flex items-center justify-between text-[11px] text-muted hover:text-primary px-2 pt-1 transition-colors no-underline font-medium"
+                    >
+                      <span>View all sessions</span>
+                      <ChevronRight size={11} />
+                    </Link>
                   )}
                 </div>
               </div>
@@ -552,7 +574,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </div>
                 <p className="text-xs font-medium text-primary truncate">{userEmail || 'User'}</p>
               </div>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white border border-border text-secondary">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface border border-border text-secondary">
                 {session?.tenant?.plan || 'Free'}
               </span>
             </div>
@@ -625,7 +647,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   setIsModelDropdownOpen(!isModelDropdownOpen)
                   setIsNotificationsOpen(false)
                 }}
-                className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-border rounded-[6px] text-xs font-semibold text-primary hover:border-slate-400 cursor-pointer transition-all select-none shadow-xs"
+                className="flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-border rounded-[6px] text-xs font-semibold text-primary hover:bg-surface-elevated cursor-pointer transition-all select-none shadow-xs"
               >
                 <span>{selectedModel}</span>
                 <ChevronDown size={12} className="text-secondary" />
@@ -633,7 +655,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               {/* Model Dropdown Menu */}
               {isModelDropdownOpen && (
-                <div className="absolute top-full left-0 mt-1.5 w-52 bg-white border border-border rounded-[6px] p-1 shadow-lg flex flex-col gap-0.5 animate-in fade-in duration-100 z-50">
+                <div className="absolute top-full left-0 mt-1.5 w-52 bg-surface border border-border rounded-[6px] p-1 shadow-lg flex flex-col gap-0.5 animate-in fade-in duration-100 z-50">
                   {['Chatbolt 1.6 Lite', 'Chatbolt 2.0 Ultra (Pro)', 'Chatbolt Coder Pro'].map(m => (
                     <button
                       key={m}
@@ -709,7 +731,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               {/* Notification Center */}
               {isNotificationsOpen && (
-                <div className="absolute top-full right-0 mt-1.5 w-76 bg-white border border-border rounded-[6px] p-4 shadow-xl space-y-3 animate-in fade-in duration-100 z-50">
+                <div className="absolute top-full right-0 mt-1.5 w-76 bg-surface border border-border rounded-[6px] p-4 shadow-xl space-y-3 animate-in fade-in duration-100 z-50">
                   <div className="flex items-center justify-between border-b border-border pb-2">
                     <span className="text-xs font-semibold text-primary">System Alerts</span>
                     {activeNotifCount > 0 && (
@@ -749,7 +771,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             {/* Credits pill */}
             <div 
               onClick={() => toastInfo('Credits Limit', 'Account loaded with 300 credits. Renewed monthly.')}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-border rounded-[6px] text-xs font-semibold text-primary hover:border-slate-400 cursor-pointer transition-all shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 bg-surface border border-border rounded-[6px] text-xs font-semibold text-primary hover:bg-surface-elevated cursor-pointer transition-all shadow-xs"
               title="View Compute Credits"
             >
               <Zap size={12} className="text-amber-600 fill-amber-500" />
@@ -796,7 +818,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Canvas content */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar relative bg-background">
+        <div className={`flex-1 relative bg-background ${pathname === '/dashboard/terminal' ? 'overflow-hidden' : 'overflow-y-auto custom-scrollbar'}`}>
           {children}
         </div>
 
@@ -808,7 +830,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           <div className="absolute inset-0" onClick={() => setShowSearchModal(false)} />
           <form
             onSubmit={handleSearchSubmit}
-            className="bg-white border border-border rounded-[8px] max-w-lg w-full relative z-10 shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
+            className="bg-surface border border-border rounded-[8px] max-w-lg w-full relative z-10 shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden"
           >
             {/* Search Input */}
             <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-surface-subtle">
@@ -821,7 +843,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 className="flex-1 bg-transparent text-xs text-primary outline-none placeholder-muted font-medium"
                 autoFocus
               />
-              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-white border border-border rounded text-muted">ESC</kbd>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold bg-surface border border-border rounded text-muted">ESC</kbd>
             </div>
 
             {/* Quick Navigation */}
@@ -857,17 +879,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <div className="border-t border-border px-4 py-2.5 flex items-center justify-between bg-surface-subtle">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1 text-[11px] text-muted">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-border rounded font-semibold">↵</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-surface border border-border rounded font-semibold">↵</kbd>
                   <span>search</span>
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-muted">
-                  <kbd className="px-1.5 py-0.5 bg-white border border-border rounded font-semibold">esc</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-surface border border-border rounded font-semibold">esc</kbd>
                   <span>close</span>
                 </div>
               </div>
               <button
                 type="submit"
-                className="px-3 py-1.5 bg-action-primary text-white rounded-[5px] text-xs font-semibold hover:bg-action-primary-hover transition-colors cursor-pointer"
+                className="px-3 py-1.5 bg-action-primary text-action-primary-text rounded-[5px] text-xs font-semibold hover:bg-action-primary-hover transition-colors cursor-pointer"
               >
                 Search Records
               </button>
@@ -880,7 +902,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {showCreateProjModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="absolute inset-0" onClick={() => setShowCreateProjModal(false)} />
-          <form onSubmit={handleCreateProject} className="bg-white border border-border rounded-[8px] max-w-md w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+          <form onSubmit={handleCreateProject} className="bg-surface border border-border rounded-[8px] max-w-md w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="text-xs font-bold text-primary">Create Workspace Project</span>
               <button type="button" onClick={() => setShowCreateProjModal(false)} className="text-secondary hover:text-primary transition-colors bg-transparent border-none outline-none cursor-pointer">
@@ -896,7 +918,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   value={newProjName}
                   onChange={e => setNewProjName(e.target.value)}
                   placeholder="Competitor Research Q3..."
-                  className="w-full bg-white border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-sky-600 placeholder-muted"
+                  className="w-full bg-surface-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-border-focus placeholder-muted"
                   required
                   autoFocus
                 />
@@ -908,7 +930,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   value={newProjDesc}
                   onChange={e => setNewProjDesc(e.target.value)}
                   placeholder="Track competitors and generate enrichment models..."
-                  className="w-full h-20 bg-white border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-sky-600 placeholder-muted resize-none"
+                  className="w-full h-20 bg-surface-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-border-focus placeholder-muted resize-none"
                 />
               </div>
             </div>
@@ -917,7 +939,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => setShowCreateProjModal(false)} className="px-3.5 py-1.5 bg-surface-subtle border border-border rounded-[6px] text-xs font-semibold text-secondary hover:text-primary cursor-pointer">
                 Cancel
               </button>
-              <button type="submit" className="px-3.5 py-1.5 bg-action-primary text-white rounded-[6px] text-xs font-semibold hover:bg-action-primary-hover cursor-pointer">
+              <button type="submit" className="px-3.5 py-1.5 bg-action-primary text-action-primary-text rounded-[6px] text-xs font-semibold hover:bg-action-primary-hover cursor-pointer">
                 Create Project
               </button>
             </div>

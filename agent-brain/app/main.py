@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.routes.agent import router as agent_router
+from app.routes.skills import router as skills_router
 
 app = FastAPI(
     title="Chatbolt Agent-Brain Reasoning Engine",
@@ -26,9 +27,19 @@ async def internal_auth_middleware(request: Request, call_next):
     internal_secret = os.environ.get("INTERNAL_SERVICE_SECRET", "")
     public_paths = {"/health", "/docs", "/redoc", "/openapi.json"}
     
-    # Bypass auth if secret is not configured or for public endpoints / preflight
-    if not internal_secret or request.url.path in public_paths or request.method == "OPTIONS":
+    # Allow genuine public endpoints and preflight requests
+    if request.url.path in public_paths or request.method == "OPTIONS":
         return await call_next(request)
+    
+    # Fail closed: reject access if internal secret is not configured
+    if not internal_secret:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "AUTH_MISCONFIGURATION",
+                "message": "INTERNAL_SERVICE_SECRET is not configured; access denied (fail-closed)"
+            }
+        )
     
     provided_key = request.headers.get("X-Internal-Service-Key", "")
     if not provided_key:
@@ -49,6 +60,7 @@ async def internal_auth_middleware(request: Request, call_next):
 
 # Include routers
 app.include_router(agent_router)
+app.include_router(skills_router)
 
 @app.get("/health")
 async def health_check():

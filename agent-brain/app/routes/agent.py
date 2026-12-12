@@ -40,6 +40,7 @@ async def execute_agent_step(request: StepRequest):
                 "step.action": response.action or "reasoning",
                 "tool.count": len(tool_names),
                 "tool.names": ", ".join(tool_names),
+                "skills.matched": ", ".join(response.matched_skills or []),
                 "tokens.prompt": response.metrics.prompt_tokens if response.metrics else 0,
                 "tokens.completion": response.metrics.completion_tokens if response.metrics else 0,
                 "cost.usd": response.metrics.cost_usd if response.metrics else 0.0

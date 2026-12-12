@@ -12,6 +12,7 @@ import (
 	"agent-runtime/pkg/bus"
 	"agent-runtime/pkg/circuitbreaker"
 	"agent-runtime/pkg/concurrency"
+	"agent-runtime/pkg/hooks"
 	"agent-runtime/pkg/metrics"
 	"agent-runtime/pkg/observability"
 	"agent-runtime/pkg/sandbox"
@@ -28,6 +29,7 @@ type RuntimeService struct {
 	obsTracer      *observability.Tracer
 	obsDetector    *observability.Engine
 	obsHTTP        *observability.HTTPHandler
+	hookEngine     *hooks.HookEngine
 	mu             sync.RWMutex
 }
 
@@ -63,6 +65,7 @@ func NewRuntimeService(
 
 	obsTracer := observability.NewTracer(obsStore, obsDetector)
 	obsHTTP := observability.NewHTTPHandler(obsStore, obsTracer, obsDetector)
+	hookEngine := hooks.NewHookEngine(obsStore, agentBus)
 
 	return &RuntimeService{
 		pool:           pool,
@@ -75,6 +78,7 @@ func NewRuntimeService(
 		obsTracer:      obsTracer,
 		obsDetector:    obsDetector,
 		obsHTTP:        obsHTTP,
+		hookEngine:     hookEngine,
 	}
 }
 
@@ -105,6 +109,31 @@ func (s *RuntimeService) ExecuteSandboxCode(ctx context.Context, opts sandbox.Ex
 		return res, nil
 	}
 
+	// 2. Pre-Tool Hook check
+	toolType := hooks.ToolTypeShellCommand
+	if opts.Language == "js" || opts.Language == "node" || opts.Language == "py" || opts.Language == "python" {
+		toolType = hooks.ToolTypeFileWrite
+	}
+	preRes, _ := s.hookEngine.ExecutePreTool(&hooks.ToolInvocation{
+		InvocationID: fmt.Sprintf("sb_inv_%s", opts.ExecutionID),
+		RunID:        runID,
+		ToolName:     fmt.Sprintf("sandbox:%s", opts.Language),
+		ToolType:     toolType,
+		Command:      opts.Code,
+		FileContent:  opts.Code,
+	})
+	if preRes != nil && !preRes.Passed {
+		res := &sandbox.ExecutionResult{
+			ExecutionID:   opts.ExecutionID,
+			Success:       false,
+			ExitCode:      403,
+			Stderr:        fmt.Sprintf("Blocked by security hook [%s]: %s", preRes.FinalDecision, preRes.BlockReason),
+			IsolationMode: "hook_blocked",
+		}
+		s.obsTracer.EndSpan(span, observability.SpanStatusError, res, fmt.Errorf("blocked by hook: %s", preRes.BlockReason))
+		return res, nil
+	}
+
 	// 2. Submit to bounded worker pool
 	taskID := fmt.Sprintf("sandbox-%s", opts.ExecutionID)
 	resultVal, err := s.pool.SubmitSync(ctx, taskID, func(taskCtx context.Context) (interface{}, error) {
@@ -132,6 +161,21 @@ func (s *RuntimeService) ExecuteSandboxCode(ctx context.Context, opts sandbox.Ex
 		s.circuitBreaker.RecordFailure("sandbox")
 		s.obsTracer.EndSpan(span, observability.SpanStatusError, res, fmt.Errorf("%s", res.Stderr))
 	}
+
+	// 3. Post-Tool Hook execution
+	_, _ = s.hookEngine.ExecutePostTool(&hooks.ToolInvocation{
+		InvocationID: fmt.Sprintf("sb_inv_%s", opts.ExecutionID),
+		RunID:        runID,
+		ToolName:     fmt.Sprintf("sandbox:%s", opts.Language),
+		ToolType:     toolType,
+		FileContent:  opts.Code,
+	}, &hooks.ToolExecutionResult{
+		Success:    res.Success,
+		ExitCode:   res.ExitCode,
+		Stdout:     res.Stdout,
+		Stderr:     res.Stderr,
+		DurationMs: res.DurationMs,
+	})
 
 	return res, nil
 }
@@ -273,6 +317,13 @@ func (s *RuntimeService) RegisterHTTPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/agent/step", s.handleAgentStep)
 	mux.HandleFunc("/api/bus/publish", s.handleBusPublish)
 	mux.HandleFunc("/api/bus/subscribe", s.handleBusSubscribe)
+
+	// Attach Hook System endpoints
+	mux.HandleFunc("/api/hooks/pre-tool", s.handlePreToolHook)
+	mux.HandleFunc("/api/hooks/post-tool", s.handlePostToolHook)
+	mux.HandleFunc("/api/hooks/execute-tool", s.handleExecuteToolWithHooks)
+	mux.HandleFunc("/api/hooks/config", s.handleHooksConfig)
+	mux.HandleFunc("/api/hooks/history", s.handleHooksHistory)
 
 	// Attach full OpenTelemetry OTLP & Observability endpoints
 	s.obsHTTP.RegisterRoutes(mux)
@@ -508,6 +559,33 @@ func (s *RuntimeService) handleApplyDiff(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// 1. Run Pre-Tool Hook on proposed file content / diff
+	contentToInspect := req.OriginalContent
+	if contentToInspect == "" {
+		contentToInspect = req.UnifiedDiff
+	}
+	for _, hunk := range req.Hunks {
+		contentToInspect += "\n" + hunk.ReplacementContent
+	}
+	preRes, _ := s.hookEngine.ExecutePreTool(&hooks.ToolInvocation{
+		InvocationID: fmt.Sprintf("diff_inv_%d", time.Now().UnixNano()),
+		ToolName:     "apply_diff",
+		ToolType:     hooks.ToolTypeFileWrite,
+		FilePath:     req.FilePath,
+		FileContent:  contentToInspect,
+	})
+	if preRes != nil && !preRes.Passed {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":     false,
+			"error":       fmt.Sprintf("Blocked by security hook [%s]: %s", preRes.FinalDecision, preRes.BlockReason),
+			"remediation": preRes.Remediation,
+			"decision":    preRes.FinalDecision,
+		})
+		return
+	}
+
 	sandboxRoot := s.sandboxExec.GetSandboxRoot()
 	res, err := s.diffPatcher.ApplyDiff(sandboxRoot, req)
 	if err != nil {
@@ -523,7 +601,170 @@ func (s *RuntimeService) handleApplyDiff(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Type", "application/json")
 	if !res.Success {
 		w.WriteHeader(http.StatusUnprocessableEntity)
+	} else if res.PatchedContent != "" {
+		// 2. Run Post-Tool Hook on patched content (e.g. code formatting, syntax checking)
+		_, _ = s.hookEngine.ExecutePostTool(&hooks.ToolInvocation{
+			InvocationID: fmt.Sprintf("diff_post_%d", time.Now().UnixNano()),
+			ToolName:     "apply_diff",
+			ToolType:     hooks.ToolTypeFileWrite,
+			FilePath:     req.FilePath,
+			FileContent:  res.PatchedContent,
+		}, &hooks.ToolExecutionResult{
+			Success:       res.Success,
+			ModifiedFiles: []string{req.FilePath},
+		})
 	}
 	_ = json.NewEncoder(w).Encode(res)
 }
+
+// GetHookEngine returns the HookEngine instance
+func (s *RuntimeService) GetHookEngine() *hooks.HookEngine {
+	return s.hookEngine
+}
+
+func (s *RuntimeService) handlePreToolHook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var action hooks.ToolInvocation
+	if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
+		http.Error(w, fmt.Sprintf("Invalid JSON: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	pipelineRes, err := s.hookEngine.ExecutePreTool(&action)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if pipelineRes.FinalDecision == hooks.DecisionBlock {
+		w.WriteHeader(http.StatusForbidden)
+	} else if pipelineRes.FinalDecision == hooks.DecisionRequireApproval {
+		w.WriteHeader(http.StatusLocked) // 423 Locked / Approval Required
+	}
+
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":  pipelineRes.Passed,
+		"decision": pipelineRes.FinalDecision,
+		"result":   pipelineRes,
+	})
+}
+
+func (s *RuntimeService) handlePostToolHook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		Action hooks.ToolInvocation       `json:"action"`
+		Result hooks.ToolExecutionResult `json:"result"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, fmt.Sprintf("Invalid JSON: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	pipelineRes, err := s.hookEngine.ExecutePostTool(&req.Action, &req.Result)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":  pipelineRes.Passed,
+		"decision": pipelineRes.FinalDecision,
+		"result":   pipelineRes,
+	})
+}
+
+func (s *RuntimeService) handleExecuteToolWithHooks(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		Action           hooks.ToolInvocation      `json:"action"`
+		ExecutionOptions sandbox.ExecutionOptions `json:"execution_options"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, fmt.Sprintf("Invalid JSON: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	// 1. Run Pre-Tool Hooks
+	preRes, err := s.hookEngine.ExecutePreTool(&req.Action)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if !preRes.Passed {
+		w.Header().Set("Content-Type", "application/json")
+		if preRes.FinalDecision == hooks.DecisionBlock {
+			w.WriteHeader(http.StatusForbidden)
+		} else if preRes.FinalDecision == hooks.DecisionRequireApproval {
+			w.WriteHeader(http.StatusLocked)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":     false,
+			"decision":    preRes.FinalDecision,
+			"pre_hooks":   preRes,
+			"error":       preRes.BlockReason,
+			"remediation": preRes.Remediation,
+		})
+		return
+	}
+
+	// 2. Execute Action via Sandbox
+	execRes, execErr := s.ExecuteSandboxCode(r.Context(), req.ExecutionOptions)
+	toolRes := &hooks.ToolExecutionResult{}
+	if execRes != nil {
+		toolRes.Success = execRes.Success
+		toolRes.ExitCode = execRes.ExitCode
+		toolRes.Stdout = execRes.Stdout
+		toolRes.Stderr = execRes.Stderr
+		toolRes.DurationMs = execRes.DurationMs
+	}
+	if execErr != nil {
+		toolRes.Success = false
+		toolRes.Stderr = execErr.Error()
+	}
+
+	// 3. Run Post-Tool Hooks
+	postRes, _ := s.hookEngine.ExecutePostTool(&req.Action, toolRes)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":    toolRes.Success,
+		"pre_hooks":  preRes,
+		"post_hooks": postRes,
+		"execution":  execRes,
+	})
+}
+
+func (s *RuntimeService) handleHooksConfig(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"stats":   s.hookEngine.GetStats(),
+	})
+}
+
+func (s *RuntimeService) handleHooksHistory(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	history := s.hookEngine.GetTriggerHistory(50)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"total":   len(history),
+		"history": history,
+	})
+}
+
 

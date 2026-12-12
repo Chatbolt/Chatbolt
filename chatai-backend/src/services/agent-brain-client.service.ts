@@ -43,6 +43,9 @@ export interface BrainStepRequest {
   provider_config?: BrainProviderConfig
   max_steps?: number
   step_number?: number
+  skills?: string[]
+  force_skills?: string[]
+  disable_skills?: boolean
 }
 
 export interface BrainStepResponse {
@@ -53,6 +56,7 @@ export interface BrainStepResponse {
   tool_calls: BrainToolCall[]
   final_output?: string
   error?: string
+  matched_skills?: string[]
   duration_ms: number
   tokens_used: number
 }

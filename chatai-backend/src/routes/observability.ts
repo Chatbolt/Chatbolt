@@ -56,9 +56,13 @@ router.get('/runs/:id', (req: Request, res: Response) => {
 router.post('/runs', (req: Request, res: Response) => {
   try {
     const { runId, tenantId, agentId, agentRole, teamId, teamName, missionGoal, metadata } = req.body
+    const effectiveTenantId = tenantId || (req as any).tenantId || (req as any).tenant?.id
+    if (!effectiveTenantId) {
+      return res.status(401).json({ success: false, error: 'tenantId is required' })
+    }
     const run = observabilityService.startRun({
       runId,
-      tenantId,
+      tenantId: effectiveTenantId,
       agentId,
       agentRole: agentRole || 'general_agent',
       teamId,

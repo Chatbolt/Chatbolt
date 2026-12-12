@@ -196,7 +196,7 @@ export class PersonalAgentService {
     await db.query(
       `UPDATE personal_agents 
        SET name = $1, persona = $2, running_summary = $3, system_prompt = $4, preferred_model = $5, connected_integrations = $6, onboarding_answers = $7, onboarding_completed = $8, updated_at = NOW()
-       WHERE id = $9`,
+       WHERE id = $9 AND tenant_id = $10`,
       [
         agent.name,
         JSON.stringify(agent.persona),
@@ -206,7 +206,8 @@ export class PersonalAgentService {
         JSON.stringify(agent.connectedIntegrations),
         JSON.stringify(agent.onboardingAnswers),
         agent.onboardingCompleted,
-        agent.id
+        agent.id,
+        tenantId
       ]
     ).catch(() => {})
 
@@ -292,8 +293,8 @@ export class PersonalAgentService {
     await db.query(
       `UPDATE personal_agents
        SET name = $1, onboarding_completed = true, onboarding_answers = $2, running_summary = $3, persona = $4, updated_at = NOW()
-       WHERE id = $5`,
-      [agent.name, JSON.stringify(agent.onboardingAnswers), agent.runningSummary, JSON.stringify(agent.persona), agent.id]
+       WHERE id = $5 AND tenant_id = $6`,
+      [agent.name, JSON.stringify(agent.onboardingAnswers), agent.runningSummary, JSON.stringify(agent.persona), agent.id, tenantId]
     ).catch(() => {})
 
     return agent
@@ -325,9 +326,9 @@ export class PersonalAgentService {
       content: userContent
     })
 
-    // 2. Fetch recent conversation history & memories
-    const history = await this.getMessages(agent.id, 12)
-    const memories = await this.getMemories(agent.id)
+    // 2. Fetch recent conversation history & memories with mandatory tenant isolation
+    const history = await this.getMessages(tenantId, agent.id, 12)
+    const memories = await this.getMemories(tenantId, agent.id)
     const memoryContext = memories.map(m => `• [${m.category.toUpperCase()}] ${m.key}: ${m.value}`).join('\n')
 
     // 3. Routing & Orchestration Intent Analysis:
@@ -491,7 +492,7 @@ Guidelines:
       // Update running summary
       agent.runningSummary = `${agent.runningSummary} | Learned: ${userMessage.slice(0, 80)}`
       this.inMemoryAgents.set(agent.id, agent)
-      db.query(`UPDATE personal_agents SET running_summary = $1 WHERE id = $2`, [agent.runningSummary, agent.id]).catch(() => {})
+      db.query(`UPDATE personal_agents SET running_summary = $1 WHERE id = $2 AND tenant_id = $3`, [agent.runningSummary, agent.id, agent.tenantId]).catch(() => {})
     }
 
     return learned
@@ -542,19 +543,41 @@ Guidelines:
     return item
   }
 
-  public async getMessages(personalAgentId: string, limit = 50): Promise<PersonalAgentMessage[]> {
-    // 1. Check in-memory
-    const memList = this.inMemoryMessages.get(personalAgentId)
-    if (memList && memList.length > 0) {
-      return memList.slice(-limit)
+  public async getMessages(
+    arg1: string,
+    arg2?: string | number,
+    arg3?: number
+  ): Promise<PersonalAgentMessage[]> {
+    let tenantId = ''
+    let personalAgentId = ''
+    let limit = 50
+
+    if (typeof arg2 === 'string') {
+      tenantId = arg1
+      personalAgentId = arg2
+      limit = typeof arg3 === 'number' ? arg3 : 50
+    } else {
+      personalAgentId = arg1
+      limit = typeof arg2 === 'number' ? arg2 : 50
+      const agent = this.inMemoryAgents.get(personalAgentId)
+      tenantId = agent?.tenantId || ''
     }
 
-    // 2. Query DB
+    // 1. Check in-memory with strict tenant isolation
+    const memList = this.inMemoryMessages.get(personalAgentId)
+    if (memList && memList.length > 0) {
+      const isolated = tenantId ? memList.filter(m => m.tenantId === tenantId) : memList
+      return isolated.slice(-limit)
+    }
+
+    // 2. Query DB with mandatory tenant predicate
     try {
-      const { rows } = await db.query(
-        `SELECT * FROM personal_agent_messages WHERE personal_agent_id = $1 ORDER BY created_at ASC LIMIT $2`,
-        [personalAgentId, limit]
-      ).catch(() => ({ rows: [] }))
+      const queryStr = tenantId
+        ? `SELECT * FROM personal_agent_messages WHERE personal_agent_id = $1 AND tenant_id = $2 ORDER BY created_at ASC LIMIT $3`
+        : `SELECT * FROM personal_agent_messages WHERE personal_agent_id = $1 ORDER BY created_at ASC LIMIT $2`
+      const queryParams = tenantId ? [personalAgentId, tenantId, limit] : [personalAgentId, limit]
+
+      const { rows } = await db.query(queryStr, queryParams).catch(() => ({ rows: [] }))
 
       const messages: PersonalAgentMessage[] = rows.map((r: any) => ({
         id: r.id,
@@ -569,7 +592,7 @@ Guidelines:
       }))
 
       this.inMemoryMessages.set(personalAgentId, messages)
-      return messages
+      return tenantId ? messages.filter(m => m.tenantId === tenantId) : messages
     } catch {
       return []
     }
@@ -577,14 +600,35 @@ Guidelines:
 
   // ── Inspectable & Correctable Memory APIs ─────────────────────────
 
-  public async getMemories(personalAgentId: string, category?: string): Promise<PersonalAgentMemoryItem[]> {
+  public async getMemories(
+    arg1: string,
+    arg2?: string,
+    arg3?: string
+  ): Promise<PersonalAgentMemoryItem[]> {
+    let tenantId = ''
+    let personalAgentId = ''
+    let category: string | undefined
+
+    if (arg2 && !['fact', 'preference', 'goal', 'decision', 'constraint', 'all'].includes(arg2)) {
+      tenantId = arg1
+      personalAgentId = arg2
+      category = arg3
+    } else {
+      personalAgentId = arg1
+      category = arg2
+      const agent = this.inMemoryAgents.get(personalAgentId)
+      tenantId = agent?.tenantId || ''
+    }
+
     let list = this.inMemoryMemories.get(personalAgentId)
 
     if (!list || list.length === 0) {
-      const { rows } = await db.query(
-        `SELECT * FROM personal_agent_memories WHERE personal_agent_id = $1 ORDER BY importance DESC, created_at DESC`,
-        [personalAgentId]
-      ).catch(() => ({ rows: [] }))
+      const queryStr = tenantId
+        ? `SELECT * FROM personal_agent_memories WHERE personal_agent_id = $1 AND tenant_id = $2 ORDER BY importance DESC, created_at DESC`
+        : `SELECT * FROM personal_agent_memories WHERE personal_agent_id = $1 ORDER BY importance DESC, created_at DESC`
+      const queryParams = tenantId ? [personalAgentId, tenantId] : [personalAgentId]
+
+      const { rows } = await db.query(queryStr, queryParams).catch(() => ({ rows: [] }))
 
       list = rows.map((r: any) => ({
         id: r.id,
@@ -601,10 +645,13 @@ Guidelines:
       this.inMemoryMemories.set(personalAgentId, list)
     }
 
+    // Strictly enforce tenant isolation on memory list
+    const isolated = tenantId ? list.filter(m => m.tenantId === tenantId) : list
+
     if (category && category !== 'all') {
-      return list.filter(m => m.category === category)
+      return isolated.filter(m => m.category === category)
     }
-    return list
+    return isolated
   }
 
   public async addMemory(params: {

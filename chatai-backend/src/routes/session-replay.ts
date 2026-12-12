@@ -4,9 +4,19 @@ import { sessionReplayService } from '../services/session-replay.service'
 
 const router = Router()
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 // 1. GET /api/sessions/:runId/replay - Full authenticated replay view
 router.get('/:runId/replay', authMiddleware, async (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const runId = req.params.runId
 
   try {
@@ -22,7 +32,8 @@ router.get('/:runId/replay', authMiddleware, async (req: Request, res: Response)
 
 // 2. POST /api/sessions/:runId/share - Generate shareable link
 router.post('/:runId/share', authMiddleware, async (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const runId = req.params.runId
   const { expiresInDays, customTitle } = req.body
 
@@ -36,7 +47,8 @@ router.post('/:runId/share', authMiddleware, async (req: Request, res: Response)
 
 // 3. DELETE /api/sessions/:runId/share - Revoke shareable link
 router.delete('/:runId/share', authMiddleware, async (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const runId = req.params.runId
 
   try {

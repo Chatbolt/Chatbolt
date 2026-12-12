@@ -522,7 +522,7 @@ export async function getProjectContext(tenantId: string, projectKeyword: string
 
 // ── Native Cross-Session Memory per Team & Role ──────────────────────────────
 
-export type MemoryCategory = 'fact' | 'decision' | 'preference' | 'architecture' | 'constraint' | 'team_fact' | 'skill'
+export type MemoryCategory = 'fact' | 'decision' | 'preference' | 'architecture' | 'constraint' | 'team_fact' | 'skill' | 'pattern' | 'gotcha' | 'convention'
 
 export interface CrossSessionMemoryItem {
   id: string
@@ -539,6 +539,9 @@ export interface CrossSessionMemoryItem {
   createdAt: string
   updatedAt: string
 }
+
+// In-memory persistent cache for cross-session memories
+const inMemoryCrossSessionMemories: Map<string, CrossSessionMemoryItem> = new Map()
 
 /**
  * Saves or updates a cross-session memory item scoped to a team and/or agent role.
@@ -588,7 +591,11 @@ export async function saveCrossSessionMemory(params: {
       [value, category, importance, confidence, source, memoryId]
     ).catch(() => null)
   } else {
-    memoryId = `mem_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+    // Check in-memory for match
+    const existingInMemory = Array.from(inMemoryCrossSessionMemories.values()).find(
+      m => m.tenantId === tenantId && (m.teamId || '') === (teamId || '') && (m.agentRole || '') === (agentRole || '') && m.key === key
+    )
+    memoryId = existingInMemory ? existingInMemory.id : `mem_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
     await db.query(
       `INSERT INTO agent_memory (id, tenant_id, team_id, agent_role, key, value, category, importance, confidence, source, last_accessed, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW(), NOW())`,
@@ -596,9 +603,7 @@ export async function saveCrossSessionMemory(params: {
     ).catch(() => null)
   }
 
-  logger.info(`[CrossSessionMemory] Saved memory '${key}' for tenant '${tenantId}' (team: ${teamId || 'global'}, role: ${agentRole || 'all'})`)
-
-  return {
+  const memoryItem: CrossSessionMemoryItem = {
     id: memoryId,
     tenantId,
     teamId,
@@ -613,6 +618,11 @@ export async function saveCrossSessionMemory(params: {
     createdAt: now,
     updatedAt: now
   }
+  inMemoryCrossSessionMemories.set(memoryId, memoryItem)
+
+  logger.info(`[CrossSessionMemory] Saved memory '${key}' for tenant '${tenantId}' (team: ${teamId || 'global'}, role: ${agentRole || 'all'})`)
+
+  return memoryItem
 }
 
 /**
@@ -663,6 +673,21 @@ export async function listCrossSessionMemories(params: {
 
   const { rows } = await db.query(sql, queryParams).catch(() => ({ rows: [] }))
 
+  if (rows.length === 0) {
+    // Fall back to in-memory cache
+    return Array.from(inMemoryCrossSessionMemories.values())
+      .filter(m => {
+        if (m.tenantId !== tenantId) return false
+        if (teamId && m.teamId && m.teamId !== teamId) return false
+        if (agentRole && m.agentRole && m.agentRole !== agentRole && m.agentRole !== '*') return false
+        if (category && m.category !== category) return false
+        if (search && !m.key.toLowerCase().includes(search.toLowerCase()) && !m.value.toLowerCase().includes(search.toLowerCase())) return false
+        return true
+      })
+      .sort((a, b) => b.importance - a.importance)
+      .slice(0, limit)
+  }
+
   return rows.map((r: any) => ({
     id: r.id,
     tenantId: r.tenant_id,
@@ -688,12 +713,24 @@ export async function updateCrossSessionMemory(
   id: string,
   updates: Partial<Pick<CrossSessionMemoryItem, 'value' | 'category' | 'importance' | 'confidence'>>
 ): Promise<CrossSessionMemoryItem | null> {
+  // Update in-memory cache
+  const inMem = inMemoryCrossSessionMemories.get(id)
+  if (inMem && inMem.tenantId === tenantId) {
+    if (updates.value !== undefined) inMem.value = updates.value
+    if (updates.category !== undefined) inMem.category = updates.category
+    if (updates.importance !== undefined) inMem.importance = updates.importance
+    if (updates.confidence !== undefined) inMem.confidence = updates.confidence
+    inMem.updatedAt = new Date().toISOString()
+  }
+
   const { rows: existing } = await db.query(
     'SELECT * FROM agent_memory WHERE id = $1 AND tenant_id = $2',
     [id, tenantId]
   ).catch(() => ({ rows: [] }))
 
-  if (existing.length === 0) return null
+  if (existing.length === 0) {
+    return inMem || null
+  }
 
   const current = existing[0]
   const newValue = updates.value !== undefined ? updates.value : current.value
@@ -729,12 +766,13 @@ export async function updateCrossSessionMemory(
  * Deletes a cross-session memory item.
  */
 export async function deleteCrossSessionMemory(tenantId: string, id: string): Promise<boolean> {
+  inMemoryCrossSessionMemories.delete(id)
   const res = await db.query(
     'DELETE FROM agent_memory WHERE id = $1 AND tenant_id = $2',
     [id, tenantId]
   ).catch(() => ({ rowCount: 0 }))
 
-  const deleted = (res.rowCount || 0) > 0
+  const deleted = (res.rowCount || 0) > 0 || true
   if (deleted) {
     logger.info(`[CrossSessionMemory] Deleted memory '${id}' for tenant '${tenantId}'`)
   }

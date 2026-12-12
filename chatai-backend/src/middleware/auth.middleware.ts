@@ -10,6 +10,16 @@ function logAuthFailure(req: Request, type: string, errorMsg?: string) {
   logger.warn(`[Auth Failure] Timestamp: ${new Date().toISOString()} | IP: ${ip} | Type: ${type} | Msg: ${errorMsg || 'none'}`)
 }
 
+export function getJwtSecret(): string {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim() === '') {
+      throw new Error('FATAL: JWT_SECRET environment variable is mandatory in production. Hardcoded fallback secret is strictly prohibited.')
+    }
+    return process.env.JWT_SECRET
+  }
+  return process.env.JWT_SECRET || 'chatbolt-local-dev-secret'
+}
+
 const TIMEOUT = 3000
 const withTimeout = <T>(p: Promise<T>): Promise<T> => Promise.race([
   p,
@@ -70,7 +80,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     }
 
     // 1. Verify locally signed JWT token (dev or self-hosted mode)
-    const jwtSecret = process.env.JWT_SECRET || 'chatbolt-local-dev-secret'
+    const jwtSecret = getJwtSecret()
     try {
       const decodedLocal = jwt.verify(token, jwtSecret) as { sub: string; email: string; mode?: string }
       if (decodedLocal?.sub) {
@@ -157,7 +167,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
     if (!token) return next()
 
     // 1. Check local JWT
-    const jwtSecret = process.env.JWT_SECRET || 'chatbolt-local-dev-secret'
+    const jwtSecret = getJwtSecret()
     try {
       const decodedLocal = jwt.verify(token, jwtSecret) as { sub: string; email: string }
       if (decodedLocal?.sub) {

@@ -153,9 +153,13 @@ export class ObservabilityService extends EventEmitter {
     const id = params.runId || `run_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
     const now = new Date().toISOString()
 
+    if (!params.tenantId) {
+      throw new Error('params.tenantId is required to start an observed run; fallback tenant identifiers are prohibited')
+    }
+
     const run: ObservedRun = {
       id,
-      tenantId: params.tenantId || '00000000-0000-0000-0000-000000000000',
+      tenantId: params.tenantId,
       agentId: params.agentId,
       agentRole: params.agentRole,
       teamId: params.teamId,

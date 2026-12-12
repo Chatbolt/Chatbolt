@@ -9,79 +9,106 @@
     --font-jakarta: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-jetbrains: 'JetBrains Mono', monospace;
 
-    /* Hybrid Mode B/A: Light Architectural Paper & Precision Obsidian */
-    --color-background: #F4F5F7;
-    --color-console: #EAECEF;
+    /* Light Architectural Canvas (True/near-true white substrate) */
+    --color-background: #FBFBFA;
+    --color-console: #F2F1ED;
     --color-surface: #FFFFFF;
-    --color-surface-elevated: #F8F9FA;
-    --color-surface-subtle: #F1F3F5;
+    --color-surface-elevated: #F7F6F3;
+    --color-surface-subtle: #F4F3EE;
 
-    /* Precision Hairlines */
-    --color-border: #D2D6DC;
-    --color-border-subtle: #E2E5E9;
+    /* Crisp Precision Hairlines — No soft drop shadows */
+    --color-border: #E2E1DC;
+    --color-border-subtle: #EBEAE5;
     --color-border-focus: #0284C7;
 
-    /* High-Legibility Typography Substrates */
-    --color-text-primary: #111827;
-    --color-text-secondary: #4B5563;
-    --color-text-muted: #6B7280;
+    /* High-Legibility Typography Hierarchy (WCAG AAA/AA) */
+    --color-text-primary: #151412;
+    --color-text-secondary: #5C5B56;
+    --color-text-muted: #828078;
 
-    /* Action Controls */
-    --color-action-primary: #0F172A;
-    --color-action-primary-hover: #1E293B;
+    /* Action Controls — Black & White core */
+    --color-action-primary: #151412;
+    --color-action-primary-hover: #292824;
     --color-action-primary-text: #FFFFFF;
-    --color-action-danger: #B91C1C;
-    --color-action-danger-hover: #991B1B;
-
-    /* State Signals (Calibrated for Light) */
-    --color-signal-idle: #6B7280;
-    --color-signal-blue: #0284C7;
-    --color-signal-amber: #B45309;
-    --color-signal-red: #B91C1C;
-    --color-signal-green: #047857;
-
-    /* Telemetry & Code Wells (Direction A Hybrid in Light Mode) */
-    --color-telemetry-bg: #0F172A;
-    --color-telemetry-text: #F8FAFC;
-    --color-telemetry-border: #334155;
-  }
-
-  .dark {
-    /* Hybrid Mode A: Refined Mineral Console & Aeronautical Slate */
-    --color-background: #161B22;
-    --color-console: #0E1217;
-    --color-surface: #212731;
-    --color-surface-elevated: #2A323F;
-    --color-surface-subtle: #1A2028;
-
-    /* Dark Precision Hairlines */
-    --color-border: #374151;
-    --color-border-subtle: #28313E;
-    --color-border-focus: #38BDF8;
-
-    /* Dark High-Legibility Typography */
-    --color-text-primary: #F3F4F6;
-    --color-text-secondary: #9CA3AF;
-    --color-text-muted: #6B7280;
-
-    /* Dark Action Controls */
-    --color-action-primary: #2563EB;
-    --color-action-primary-hover: #1D4ED8;
-    --color-action-primary-text: #FFFFFF;
+    --color-action-affirm: #059669;
+    --color-action-affirm-hover: #047857;
     --color-action-danger: #DC2626;
     --color-action-danger-hover: #B91C1C;
 
-    /* State Signals (Calibrated for Dark) */
-    --color-signal-idle: #9CA3AF;
-    --color-signal-blue: #38BDF8;
-    --color-signal-amber: #FBBF24;
-    --color-signal-red: #F87171;
-    --color-signal-green: #34D399;
+    /* Signal Colors (The ONLY Chromatic Colors in the Interface) */
+    --color-signal-idle: #828078;
+    --color-signal-blue: #0284C7;  /* Active / Working */
+    --color-signal-amber: #D97706; /* Gated / Awaiting Approval */
+    --color-signal-orange: #EA580C;/* Escalated / Needs Human Input */
+    --color-signal-red: #DC2626;   /* Fault / Error */
+    --color-signal-green: #059669; /* Healthy / Nominal / Verified */
 
     /* Telemetry & Code Wells */
-    --color-telemetry-bg: #0E1217;
-    --color-telemetry-text: #F3F4F6;
-    --color-telemetry-border: #374151;
+    --color-telemetry-bg: #151412;
+    --color-telemetry-text: #F5F5F3;
+    --color-telemetry-border: #33322D;
+  }
+
+  /* ==========================================================================
+     Chatbolt Design Architecture: Deliberate Warm Near-Black
+     
+     Design Decision Rationale (Single Source of Truth):
+     Chatbolt adheres strictly to a Black & White core with Signal Colors as the
+     ONLY accents.
+     In Dark Console Mode, "black" is intentionally engineered as a warm near-black
+     (--color-background: #151412, chosen explicitly in the #15140F range)
+     rather than an unyielding pure #000000. Pure #000 causes severe contrast halation
+     against bright typography and accelerates eye strain during extended agent sessions.
+     This deliberate warm near-black preserves high-contrast crispness (15.5:1 ratio,
+     well exceeding WCAG AAA) while ensuring sustained visual comfort and legibility.
+     
+     No gradients, no glow effects, no purple/violet AI clichés, no neon.
+     Signal colors are the ONLY chromatic elements in the entire product:
+       - signal.blue   (#38BDF8): Active / Working
+       - signal.amber  (#F59E0B): Gated / Needs Approval
+       - signal.orange (#FB923C): Escalated / Needs Human Input
+       - signal.red    (#EF4444): Fault / Error
+       - signal.green  (#10B981): Nominal / Verified
+     ========================================================================== */
+  .dark {
+    /* Deliberate Warm Near-Black Substrates (Aeronautical Console) */
+    --color-background: #151412;
+    --color-console: #1B1A17;
+    --color-surface: #21201D;
+    --color-surface-elevated: #2B2A26;
+    --color-surface-subtle: #1A1916;
+
+    /* Precision Dark Hairlines — Crisp 1px lines, no soft drop shadows */
+    --color-border: #33322D;
+    --color-border-subtle: #262521;
+    --color-border-focus: #38BDF8;
+
+    /* Dark High-Legibility Typography */
+    --color-text-primary: #F5F5F3;
+    --color-text-secondary: #A8A7A0;
+    --color-text-muted: #73726B;
+
+    /* Dark Action Controls — Clean Black & White Core */
+    --color-action-primary: #F5F5F3;
+    --color-action-primary-hover: #E5E5E2;
+    --color-action-primary-text: #151412;
+    --color-action-affirm: #10B981;
+    --color-action-affirm-hover: #059669;
+    --color-action-danger: #EF4444;
+    --color-action-danger-hover: #DC2626;
+
+    /* Signal Colors */
+    --color-signal-idle: #73726B;
+    --color-signal-blue: #38BDF8;
+    --color-signal-amber: #F59E0B;
+    --color-signal-orange: #FB923C;
+    --color-signal-red: #EF4444;
+    --color-signal-green: #10B981;
+
+    /* Telemetry & Code Wells */
+    --color-telemetry-bg: #181714;
+    --color-telemetry-text: #F5F5F3;
+    --color-telemetry-border: #2D2C27;
   }
 
   * {
@@ -109,10 +136,22 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Precision Focus Ring */
+  /* Accessible Precision Focus Ring */
   *:focus-visible {
     outline: none;
     box-shadow: 0 0 0 1px var(--color-border-focus);
+  }
+
+  /* Accessibility: Respect Reduced Motion */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -157,5 +196,36 @@
     color: var(--color-telemetry-text);
     border: 1px solid var(--color-telemetry-border);
     border-radius: 6px;
+  }
+
+  /* Signal-Blue Intelligence In-Progress: Active Agent Thinking Border Pulse */
+  @keyframes agent-thinking-glow-dark {
+    0%, 100% {
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.12), inset 0 0 8px rgba(56, 189, 248, 0.05);
+    }
+    50% {
+      border-color: rgba(56, 189, 248, 0.95);
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.28), inset 0 0 12px rgba(56, 189, 248, 0.1);
+    }
+  }
+
+  @keyframes agent-thinking-glow-light {
+    0%, 100% {
+      border-color: rgba(2, 132, 199, 0.45);
+      box-shadow: 0 0 15px rgba(2, 132, 199, 0.12), inset 0 0 6px rgba(2, 132, 199, 0.04);
+    }
+    50% {
+      border-color: rgba(2, 132, 199, 0.95);
+      box-shadow: 0 0 24px rgba(2, 132, 199, 0.22), inset 0 0 10px rgba(2, 132, 199, 0.08);
+    }
+  }
+
+  .agent-thinking-active {
+    animation: agent-thinking-glow-light 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .dark .agent-thinking-active {
+    animation: agent-thinking-glow-dark 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 }

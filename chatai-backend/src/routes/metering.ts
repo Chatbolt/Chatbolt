@@ -82,6 +82,15 @@ router.get('/context-status', authMiddleware, (req: Request, res: Response) => {
   })
 })
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = (req as any).tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 /**
  * POST /api/metering/budgets
  * Sets or updates a pre-execution budget rule (task, team, or tenant level)
@@ -94,7 +103,8 @@ router.post('/budgets', authMiddleware, async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'maxCostUsd must be a positive number' })
     }
 
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const budget = await meteringTransparencyService.setBudget({
       tenantId,
       scopeType,
@@ -116,7 +126,8 @@ router.post('/budgets', authMiddleware, async (req: Request, res: Response) => {
  * Retrieves all active budget rules for the authenticated tenant
  */
 router.get('/budgets', authMiddleware, async (req: Request, res: Response) => {
-  const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const budgets = await meteringTransparencyService.getBudgets(tenantId)
   res.json({ budgets })
 })
@@ -128,7 +139,8 @@ router.get('/budgets', authMiddleware, async (req: Request, res: Response) => {
 router.post('/budget-check', authMiddleware, async (req: Request, res: Response) => {
   try {
     const { teamId, runId, estimatedNextStepCostUsd, estimatedNextStepTokens } = req.body
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
 
     const check = await meteringTransparencyService.evaluatePreExecutionBudget({
       tenantId,
@@ -151,7 +163,8 @@ router.post('/budget-check', authMiddleware, async (req: Request, res: Response)
  */
 router.get('/audit', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { teamId, runId, agentRole, model, limit, offset } = req.query
 
     const result = await meteringTransparencyService.queryAuditLedger({
@@ -177,7 +190,8 @@ router.get('/audit', authMiddleware, async (req: Request, res: Response) => {
  */
 router.get('/audit/export', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { format = 'csv', teamId, runId } = req.query
 
     if (format === 'csv') {
@@ -214,7 +228,8 @@ router.get('/audit/export', authMiddleware, async (req: Request, res: Response) 
  */
 router.get('/summary', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { teamId } = req.query
 
     const result = await meteringTransparencyService.queryAuditLedger({

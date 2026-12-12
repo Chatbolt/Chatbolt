@@ -8,11 +8,21 @@ import { logger } from '../services/logger.service'
 
 const router = Router()
 
+// Mandatory authentication on every route in the personal-agent router (defense in depth)
+router.use(authMiddleware)
+
 /**
- * Helper to extract tenantId from authenticated request or fallback
+ * Helper to extract tenantId exclusively from verified principal on request.
+ * Fails closed immediately (401/403) with no fallback if identity or tenant membership is missing.
  */
 function getTenantId(req: Request): string {
-  return (req as any).user?.tenant_id || (req as any).user?.id || (req as any).tenant?.id || 'd34930ea-af1a-4094-9082-b47df3fb8075'
+  const tenantId = (req as any).tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    const err: any = new Error('Unauthorized: Tenant identity missing or not associated with verified principal')
+    err.status = 401
+    throw err
+  }
+  return tenantId
 }
 
 /**
@@ -26,7 +36,7 @@ router.get('/', async (req: Request, res: Response) => {
     res.json({ success: true, profile })
   } catch (err: any) {
     logger.error(`[PersonalAgent] Failed to fetch profile: ${err.message}`)
-    res.status(500).json({ success: false, error: err.message })
+    res.status(err.status || 500).json({ success: false, error: err.message })
   }
 })
 
@@ -40,7 +50,7 @@ router.patch('/', async (req: Request, res: Response) => {
     const profile = await personalAgentService.updatePersonalAgent(tenantId, req.body)
     res.json({ success: true, profile })
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message })
+    res.status(err.status || 500).json({ success: false, error: err.message })
   }
 })
 
@@ -67,10 +77,10 @@ router.get('/messages', async (req: Request, res: Response) => {
     const tenantId = getTenantId(req)
     const agent = await personalAgentService.getOrCreatePersonalAgent(tenantId)
     const limit = parseInt(req.query.limit as string) || 50
-    const messages = await personalAgentService.getMessages(agent.id, limit)
+    const messages = await personalAgentService.getMessages(tenantId, agent.id, limit)
     res.json({ success: true, messages })
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message })
+    res.status(err.status || 500).json({ success: false, error: err.message })
   }
 })
 
@@ -94,7 +104,7 @@ router.post('/chat', async (req: Request, res: Response) => {
     })
   } catch (err: any) {
     logger.error(`[PersonalAgent] Chat error: ${err.message}`)
-    res.status(500).json({ success: false, error: err.message })
+    res.status(err.status || 500).json({ success: false, error: err.message })
   }
 })
 
@@ -107,10 +117,10 @@ router.get('/memories', async (req: Request, res: Response) => {
     const tenantId = getTenantId(req)
     const agent = await personalAgentService.getOrCreatePersonalAgent(tenantId)
     const category = req.query.category as string
-    const memories = await personalAgentService.getMemories(agent.id, category)
+    const memories = await personalAgentService.getMemories(tenantId, agent.id, category)
     res.json({ success: true, memories, total: memories.length })
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message })
+    res.status(err.status || 500).json({ success: false, error: err.message })
   }
 })
 

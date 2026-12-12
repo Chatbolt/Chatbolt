@@ -183,7 +183,16 @@ func (h *HTTPHandler) handleRuns(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if req.TenantID == "" {
+			http.Error(w, "tenant_id is required; fallback tenant identifiers are prohibited", http.StatusUnauthorized)
+			return
+		}
+
 		run := h.tracer.StartRun(req.RunID, req.TenantID, req.AgentID, req.AgentRole, req.TeamID, req.TeamName, req.MissionGoal, req.Metadata)
+		if run == nil {
+			http.Error(w, "failed to start run: invalid tenant context", http.StatusBadRequest)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(run)
 		return

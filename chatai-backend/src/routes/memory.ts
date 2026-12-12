@@ -304,5 +304,264 @@ router.delete('/cross-session/:id', async (req: Request, res: Response) => {
   }
 })
 
+// ── Promoted Markdown Memory Layer (Inspectable, Portable, Trusted) ──────────
+
+// GET /memory/promoted - List promoted Markdown memory documents
+router.get('/promoted', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+  const scope = req.query.scope as any
+  const searchQuery = req.query.search as string
+  const limit = req.query.limit ? parseInt(req.query.limit as string) : 50
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const memories = markdownMemoryService.listPromotedMemories(
+      { scope, projectId, teamId, userId, searchQuery, limit },
+      { tenantId, projectId, teamId, userId }
+    )
+
+    res.json({
+      success: true,
+      total: memories.length,
+      memories: memories.map(m => ({
+        id: m.metadata.id,
+        title: m.metadata.title,
+        scope: m.metadata.scope,
+        projectId: m.metadata.project_id,
+        source: m.metadata.source,
+        confidence: m.metadata.confidence,
+        trustClassification: m.metadata.trust_classification,
+        optInShared: m.metadata.opt_in_shared,
+        tags: m.metadata.tags,
+        createdAt: m.metadata.created_at,
+        updatedAt: m.metadata.updated_at,
+        filePath: m.filePath,
+        content: m.content,
+      })),
+    })
+  } catch (err: any) {
+    logger.error('[Memory] Failed to list promoted memories: ' + err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /memory/promoted/:id - Get single promoted memory document
+router.get('/promoted/:id', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+  const id = req.params.id
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const doc = markdownMemoryService.getPromotedMemory(id, { tenantId, projectId, teamId, userId })
+
+    if (!doc) {
+      return res.status(404).json({ error: `Promoted memory '${id}' not found or access denied (fail-closed)` })
+    }
+
+    res.json({
+      success: true,
+      memory: {
+        ...doc.metadata,
+        content: doc.content,
+        filePath: doc.filePath,
+      },
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /memory/promoted/:id/raw - Get raw Markdown document
+router.get('/promoted/:id/raw', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+  const id = req.params.id
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const doc = markdownMemoryService.getPromotedMemory(id, { tenantId, projectId, teamId, userId })
+
+    if (!doc) {
+      return res.status(404).send('Promoted memory not found or access denied')
+    }
+
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="${doc.metadata.id}.md"`)
+    res.send(doc.rawMarkdown)
+  } catch (err: any) {
+    res.status(500).send(err.message)
+  }
+})
+
+// POST /memory/promoted - Create or promote a memory document
+router.post('/promoted', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const {
+    title,
+    content,
+    scope = 'project',
+    projectId,
+    teamId,
+    userId,
+    source,
+    confidence,
+    optInShared,
+    tags,
+    candidateId,
+  } = req.body
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+
+    let doc
+    if (candidateId) {
+      doc = await markdownMemoryService.promoteCandidateMemory({
+        tenantId,
+        candidateId,
+        title,
+        scope,
+        projectId,
+        teamId,
+        userId,
+        optInShared,
+      })
+    } else {
+      if (!title || !content) {
+        return res.status(400).json({ error: 'title and content are required' })
+      }
+      doc = await markdownMemoryService.createPromotedMemory({
+        tenantId,
+        title,
+        content,
+        scope,
+        projectId,
+        teamId,
+        userId,
+        source,
+        confidence,
+        optInShared,
+        tags,
+      })
+    }
+
+    res.json({
+      success: true,
+      memory: {
+        ...doc.metadata,
+        content: doc.content,
+        filePath: doc.filePath,
+      },
+    })
+  } catch (err: any) {
+    logger.error('[Memory] Failed to create promoted memory: ' + err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// DELETE /memory/promoted/:id - Delete promoted memory document
+router.delete('/promoted/:id', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+  const id = req.params.id
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const deleted = markdownMemoryService.deletePromotedMemory(id, { tenantId, projectId, teamId, userId })
+
+    if (!deleted) {
+      return res.status(404).json({ error: `Memory '${id}' not found or deletion failed` })
+    }
+
+    res.json({ success: true, message: `Promoted memory '${id}' deleted successfully` })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /memory/export - Export portable Markdown memory documents (Prompt 24)
+router.get('/export', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+  const scope = req.query.scope as any
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const files = markdownMemoryService.exportMemories(
+      { scope, projectId, teamId, userId },
+      { tenantId, projectId, teamId, userId }
+    )
+
+    res.json({
+      success: true,
+      totalFiles: files.length,
+      files,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// POST /memory/import - Import portable Markdown memory document
+router.post('/import', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.body.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const rawMarkdown = req.body.markdown || req.body.content
+
+  if (!rawMarkdown) {
+    return res.status(400).json({ error: 'markdown or content field is required' })
+  }
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const imported = markdownMemoryService.importMemory(rawMarkdown, { tenantId, projectId })
+
+    res.json({
+      success: true,
+      memory: {
+        ...imported.metadata,
+        content: imported.content,
+        filePath: imported.filePath,
+      },
+    })
+  } catch (err: any) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// GET /memory/context/prompt - Injects promoted memories with advisory notice for agents
+router.get('/context/prompt', async (req: Request, res: Response) => {
+  const tenantId = req.tenantId!
+  const projectId = (req.query.projectId as string) || (req.headers['x-project-id'] as string) || undefined
+  const teamId = (req.query.teamId as string) || undefined
+  const userId = (req.query.userId as string) || (req as any).user?.id || undefined
+
+  try {
+    const { markdownMemoryService } = await import('../services/markdown-memory.service')
+    const promptText = markdownMemoryService.hydrateAgentPromptContext(
+      { projectId, teamId, userId },
+      { tenantId, projectId, teamId, userId }
+    )
+
+    res.json({
+      success: true,
+      promptContext: promptText,
+    })
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 export default router
 

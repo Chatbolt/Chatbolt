@@ -1,6 +1,6 @@
 <!-- Header banner — SVG with a single slow horizontal highlight sweep -->
 <!-- The animation is one pass over 8 seconds, then stops. No looping pulse. -->
-<div align="center">
+<div align ="center">
 
 <picture>
 <source media="(prefers-color-scheme: dark)"  srcset="https://capsule-render.vercel.app/api?type=rect&color=1c2229&height=120&section=header&text=Chatbolt&fontSize=42&fontColor=f3f4f6&fontAlignY=55&desc=Autonomous%20AI%20Workforce%20Platform&descAlignY=78&descSize=14&descColor=8899aa&animation=fadeIn&stroke=0284c7&strokeWidth=1">

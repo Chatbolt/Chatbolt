@@ -7,6 +7,7 @@ export interface AgentHandoffPayload {
   handoffId: string
   runId: string
   teamId: string
+  tenantId?: string
   fromRole: string
   toRole: string
   summaryOfWorkDone: string
@@ -138,7 +139,9 @@ export class AgentCollaborationService {
           timestamp,
         },
         {
+          tenantId: handoff.tenantId || (params as any).tenantId || '00000000-0000-0000-0000-000000000000',
           teamId: handoff.teamId,
+          missionGoal: `Handoff from @${handoff.fromRole} to @${handoff.toRole}`,
           agentRole: handoff.fromRole,
         }
       )
@@ -480,6 +483,10 @@ export class AgentCollaborationService {
   getLiveTeamChatter(teamId: string, limit = 50): any[] {
     const list = this.liveTeamMessages.get(teamId) || []
     return list.slice(-limit)
+  }
+
+  getHandoffHistory(runId: string): AgentHandoffPayload[] {
+    return this.handoffHistory.get(runId) || []
   }
 
   getRunCollaborationTimeline(runId: string): {

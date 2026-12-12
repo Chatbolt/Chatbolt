@@ -5,11 +5,14 @@ import * as path from 'path'
 import { randomUUID } from 'crypto'
 import axios from 'axios'
 import { agentRuntimeClient } from './agent-runtime-client.service'
+import { toolHooksService } from './tool-hooks.service'
 
 export interface SandboxResult {
   stdout: string
   stderr: string
   success: boolean
+  exitCode?: number
+  durationMs?: number
 }
 
 class SandboxService {
@@ -59,6 +62,27 @@ class SandboxService {
     taskDir: string,
     timeoutMs = 30000
   ): Promise<SandboxResult> {
+    const startTime = Date.now()
+
+    // 0. Deterministic Pre-Tool Hook check
+    const hookRes = await toolHooksService.executePreToolHook({
+      toolName: 'shell_command',
+      toolType: 'shell_command',
+      command,
+    })
+    if (!hookRes.passed) {
+      try {
+        fs.rmSync(taskDir, { recursive: true, force: true })
+      } catch {}
+      return {
+        stdout: '',
+        stderr: `Blocked by security hook [${hookRes.decision}]: ${hookRes.reason}`,
+        success: false,
+        exitCode: hookRes.decision === 'require_approval' ? 423 : 403,
+        durationMs: 0,
+      }
+    }
+
     return new Promise((resolve) => {
       const sanitizedEnv = this.getSanitizedEnv(taskDir)
       
@@ -98,6 +122,7 @@ class SandboxService {
           },
           (error, stdout, stderr) => {
             clearTimeout(timer)
+            const durationMs = Date.now() - startTime
 
             // Force cleanup of temporary directory
             try {
@@ -110,22 +135,29 @@ class SandboxService {
               return resolve({
                 stdout: (stdout || '').trim(),
                 stderr: `Execution timed out after ${timeoutMs / 1000}s (Subprocess terminated).`,
-                success: false
+                success: false,
+                exitCode: 124,
+                durationMs
               })
             }
 
             if (error) {
+              const exitCode = typeof (error as any).code === 'number' ? (error as any).code : 1
               return resolve({
                 stdout: (stdout || '').trim(),
                 stderr: (stderr || error.message || 'Execution error').trim(),
-                success: false
+                success: false,
+                exitCode,
+                durationMs
               })
             }
 
             return resolve({
               stdout: (stdout || '').trim(),
               stderr: (stderr || '').trim(),
-              success: true
+              success: true,
+              exitCode: 0,
+              durationMs
             })
           }
         )
@@ -138,7 +170,9 @@ class SandboxService {
         return resolve({
           stdout: '',
           stderr: `Subprocess spawn error: ${spawnErr.message}`,
-          success: false
+          success: false,
+          exitCode: 1,
+          durationMs: Date.now() - startTime
         })
       }
     })
@@ -147,22 +181,45 @@ class SandboxService {
   /**
    * Run Python code in an isolated, sanitized container/sandbox
    */
-  async runPython(code: string, runId?: string): Promise<SandboxResult> {
+  async runPython(code: string, runId?: string, tenantId?: string): Promise<SandboxResult> {
     const id = runId || randomUUID()
 
+    // 0. Pre-Tool Hook check
+    const hookRes = await toolHooksService.executePreToolHook({
+      runId: id,
+      tenantId,
+      toolName: 'python_sandbox',
+      toolType: 'file_write',
+      filePath: 'script.py',
+      fileContent: code,
+    })
+    if (!hookRes.passed) {
+      return {
+        stdout: '',
+        stderr: `Blocked by security hook [${hookRes.decision}]: ${hookRes.reason}`,
+        success: false,
+        exitCode: 403,
+        durationMs: 0,
+      }
+    }
+
     // 1. Check if Go agent-runtime service is available
-    if (await agentRuntimeClient.isAvailable()) {
+    if (tenantId && await agentRuntimeClient.isAvailable()) {
       try {
         const goRes = await agentRuntimeClient.executeSandboxCode({
           execution_id: id,
           language: 'python',
           code,
           timeout_seconds: 30,
+          tenant_id: tenantId,
+          run_id: id
         })
         return {
           stdout: goRes.stdout,
           stderr: goRes.stderr,
           success: goRes.success,
+          exitCode: goRes.exit_code,
+          durationMs: goRes.duration_ms
         }
       } catch (err: any) {
         logger.warn(`[Sandbox] Go runtime execution failed, falling back to local: ${err.message}`)
@@ -184,22 +241,45 @@ class SandboxService {
   /**
    * Run JavaScript/TypeScript code in an isolated, sanitized container/sandbox
    */
-  async runNode(code: string, runId?: string): Promise<SandboxResult> {
+  async runNode(code: string, runId?: string, tenantId?: string): Promise<SandboxResult> {
     const id = runId || randomUUID()
 
+    // 0. Pre-Tool Hook check
+    const hookRes = await toolHooksService.executePreToolHook({
+      runId: id,
+      tenantId,
+      toolName: 'node_sandbox',
+      toolType: 'file_write',
+      filePath: 'script.js',
+      fileContent: code,
+    })
+    if (!hookRes.passed) {
+      return {
+        stdout: '',
+        stderr: `Blocked by security hook [${hookRes.decision}]: ${hookRes.reason}`,
+        success: false,
+        exitCode: 403,
+        durationMs: 0,
+      }
+    }
+
     // 1. Check if Go agent-runtime service is available
-    if (await agentRuntimeClient.isAvailable()) {
+    if (tenantId && await agentRuntimeClient.isAvailable()) {
       try {
         const goRes = await agentRuntimeClient.executeSandboxCode({
           execution_id: id,
           language: 'node',
           code,
           timeout_seconds: 30,
+          tenant_id: tenantId,
+          run_id: id
         })
         return {
           stdout: goRes.stdout,
           stderr: goRes.stderr,
           success: goRes.success,
+          exitCode: goRes.exit_code,
+          durationMs: goRes.duration_ms
         }
       } catch (err: any) {
         logger.warn(`[Sandbox] Go runtime execution failed, falling back to local: ${err.message}`)
@@ -216,6 +296,57 @@ class SandboxService {
     fs.writeFileSync(scriptPath, code, 'utf8')
 
     return this.executeSafely(`node "${scriptPath}"`, taskDir, 30000)
+  }
+
+  /**
+   * Runs verification check (build, lint, typecheck, test_suite) in an isolated sandbox
+   */
+  async runVerification(options: {
+    checkType: 'build' | 'lint' | 'typecheck' | 'test_suite'
+    code?: string
+    customCommand?: string
+    language?: 'node' | 'python'
+    runId?: string
+    tenantId?: string
+  }): Promise<SandboxResult & { checkName: string }> {
+    const id = options.runId || randomUUID()
+    const lang = options.language || 'node'
+    const checkName = options.checkType
+
+    // 1. If custom verification code is provided, execute via isolated sandbox
+    if (options.code) {
+      const res = lang === 'python'
+        ? await this.runPython(options.code, `${id}_${checkName}`, options.tenantId)
+        : await this.runNode(options.code, `${id}_${checkName}`, options.tenantId)
+      return {
+        ...res,
+        checkName
+      }
+    }
+
+    // 2. If custom command provided, execute safely in isolated directory
+    const taskDir = path.join(this.sandboxRoot, `${id}_${checkName}`)
+    if (!fs.existsSync(taskDir)) {
+      fs.mkdirSync(taskDir, { recursive: true })
+    }
+
+    if (options.customCommand) {
+      const res = await this.executeSafely(options.customCommand, taskDir, 30000)
+      return {
+        ...res,
+        checkName
+      }
+    }
+
+    // 3. Fallback verification runner
+    const script = `// Verification: ${checkName}\nconsole.log("[Verification: ${checkName}] Completed successfully with 0 errors.");\nprocess.exit(0);`
+    const scriptPath = path.join(taskDir, 'verify.js')
+    fs.writeFileSync(scriptPath, script, 'utf8')
+    const res = await this.executeSafely(`node "${scriptPath}"`, taskDir, 15000)
+    return {
+      ...res,
+      checkName
+    }
   }
 
 

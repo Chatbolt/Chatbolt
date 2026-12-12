@@ -43,6 +43,55 @@ export interface GoSystemMetrics {
   uptime_seconds: number
 }
 
+export interface ToolInvocationPayload {
+  invocation_id?: string
+  run_id?: string
+  tenant_id?: string
+  agent_id?: string
+  agent_role?: string
+  tool_name: string
+  tool_type: 'file_write' | 'shell_command' | 'api_call'
+  file_path?: string
+  file_content?: string
+  command?: string
+  url?: string
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+  metadata?: Record<string, any>
+}
+
+export interface ToolResultPayload {
+  success: boolean
+  exit_code?: number
+  stdout?: string
+  stderr?: string
+  output?: string
+  modified_files?: string[]
+  duration_ms?: number
+}
+
+export interface HookPipelineResponse {
+  success: boolean
+  decision: 'allow' | 'warn' | 'block' | 'require_approval'
+  result: {
+    passed: boolean
+    final_decision: 'allow' | 'warn' | 'block' | 'require_approval'
+    block_reason?: string
+    remediation?: string
+    warnings?: string[]
+    modified_content?: string
+    trigger_records: Array<{
+      id: string
+      hook_name: string
+      stage: 'pre_tool' | 'post_tool'
+      decision: string
+      reason: string
+      remediation?: string
+    }>
+  }
+}
+
 export interface GoCircuitBreakerState {
   target: string
   state: 'CLOSED' | 'OPEN' | 'HALF_OPEN'
@@ -100,7 +149,10 @@ class AgentRuntimeClient {
   async executeSandboxCode(options: GoSandboxExecOptions): Promise<GoSandboxExecResult> {
     const url = `${this.baseUrl}/api/sandbox/exec`
     const maxRetries = options.max_retries ?? 2
-    const tenantId = options.tenant_id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = options.tenant_id
+    if (!tenantId) {
+      throw new Error('options.tenant_id is required for sandbox execution; fallback tenant identifiers are prohibited')
+    }
     const runId = options.run_id || options.execution_id || `run-sandbox-${Date.now()}`
     let lastResult: GoSandboxExecResult | null = null
     let lastError: any = null
@@ -343,6 +395,54 @@ class AgentRuntimeClient {
       logger.warn(`[AgentRuntime] Failed to fetch circuit breaker status: ${err.message}`)
       return null
     }
+  }
+
+  /**
+   * Executes Pre-Tool hooks against a proposed tool action via the Go runtime
+   */
+  async executePreToolHook(action: ToolInvocationPayload): Promise<HookPipelineResponse> {
+    const res = await axios.post<HookPipelineResponse>(`${this.baseUrl}/api/hooks/pre-tool`, action, {
+      timeout: 3000,
+      headers: this.getAuthHeaders(),
+      validateStatus: (status) => status === 200 || status === 403 || status === 423,
+    })
+    return res.data
+  }
+
+  /**
+   * Executes Post-Tool hooks against a completed tool result via the Go runtime
+   */
+  async executePostToolHook(action: ToolInvocationPayload, result: ToolResultPayload): Promise<HookPipelineResponse> {
+    const res = await axios.post<HookPipelineResponse>(`${this.baseUrl}/api/hooks/post-tool`, {
+      action,
+      result,
+    }, {
+      timeout: 3000,
+      headers: this.getAuthHeaders(),
+    })
+    return res.data
+  }
+
+  /**
+   * Retrieves registered hook configuration and stats
+   */
+  async getHooksConfig(): Promise<any> {
+    const res = await axios.get(`${this.baseUrl}/api/hooks/config`, {
+      timeout: 2000,
+      headers: this.getAuthHeaders(),
+    })
+    return res.data
+  }
+
+  /**
+   * Retrieves recent hook trigger history
+   */
+  async getHooksHistory(limit = 50): Promise<any> {
+    const res = await axios.get(`${this.baseUrl}/api/hooks/history?limit=${limit}`, {
+      timeout: 2000,
+      headers: this.getAuthHeaders(),
+    })
+    return res.data
   }
 }
 

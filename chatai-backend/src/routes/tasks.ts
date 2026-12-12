@@ -11,6 +11,15 @@ const router = Router()
 
 router.use(authMiddleware)
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = (req as any).tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ success: false, error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 // 1. Fast CLI Task Initiation (Non-Blocking UNIX Execution)
 router.post('/cli-run', async (req: Request, res: Response) => {
   try {
@@ -20,7 +29,8 @@ router.post('/cli-run', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: 'Prompt is required' })
     }
 
-    const tenantId = (req as any).tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const targetTeamId = teamId || 'default-autonomous-squad'
     const targetModel = model || 'openai/gpt-4o'
     const targetRole = role || 'team_lead'
@@ -166,7 +176,9 @@ router.get('/:runId/stream', (req: Request, res: Response) => {
 router.get('/:runId/status', async (req: Request, res: Response) => {
   try {
     const { runId } = req.params
-    const replay = await sessionReplayService.getReplay(runId, (req as any).tenantId || '00000000-0000-0000-0000-000000000000')
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
+    const replay = await sessionReplayService.getReplay(runId, tenantId)
 
     if (replay) {
       return res.json({

@@ -228,9 +228,9 @@ export default function WorkspacePage() {
             <select 
               value={selectedWorkspaceId} 
               onChange={e => setSelectedWorkspaceId(e.target.value)}
-              className="bg-white border border-border text-xs text-primary rounded-[6px] px-2.5 py-1.5 outline-none focus:border-sky-600 cursor-pointer"
+              className="bg-surface border border-border text-xs text-primary rounded-[6px] px-2.5 py-1.5 outline-none focus:border-border-focus cursor-pointer"
             >
-              {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {workspaces.map(w => <option key={w.id} value={w.id} className="bg-surface text-primary">{w.name}</option>)}
             </select>
           </div>
 
@@ -239,13 +239,13 @@ export default function WorkspacePage() {
             <select 
               value={selectedProjectId} 
               onChange={e => setSelectedProjectId(e.target.value)}
-              className="bg-white border border-border text-xs text-primary rounded-[6px] px-2.5 py-1.5 outline-none focus:border-sky-600 min-w-[140px] cursor-pointer"
+              className="bg-surface border border-border text-xs text-primary rounded-[6px] px-2.5 py-1.5 outline-none focus:border-border-focus min-w-[140px] cursor-pointer"
               disabled={projects.length === 0}
             >
               {projects.length === 0 ? (
-                <option value="">No Projects</option>
+                <option value="" className="bg-surface text-primary">No Projects</option>
               ) : (
-                projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)
+                projects.map(p => <option key={p.id} value={p.id} className="bg-surface text-primary">{p.name}</option>)
               )}
             </select>
           </div>
@@ -258,8 +258,8 @@ export default function WorkspacePage() {
                 onClick={() => setConsoleMode(mode)}
                 className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold transition-all border outline-none cursor-pointer capitalize ${
                   consoleMode === mode
-                    ? 'bg-action-primary text-white border-action-primary'
-                    : 'bg-white border-border text-secondary hover:text-primary'
+                    ? 'bg-surface-elevated text-primary border-border-focus shadow-2xs font-bold'
+                    : 'bg-surface border-border text-secondary hover:text-primary'
                 }`}
               >
                 {mode}
@@ -442,7 +442,7 @@ export default function WorkspacePage() {
       {selectedArtifact && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="absolute inset-0" onClick={() => setSelectedArtifact(null)} />
-          <div className="bg-white border border-border rounded-[8px] max-w-2xl w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[85vh] flex flex-col">
+          <div className="bg-surface border border-border rounded-[8px] max-w-2xl w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <FileText size={16} className="text-primary" />
@@ -468,7 +468,7 @@ export default function WorkspacePage() {
       {showCreateProjModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="absolute inset-0" onClick={() => setShowCreateProjModal(false)} />
-          <form onSubmit={handleCreateProject} className="bg-white border border-border rounded-[8px] max-w-md w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
+          <form onSubmit={handleCreateProject} className="bg-surface border border-border rounded-[8px] max-w-md w-full p-6 relative z-10 space-y-4 shadow-2xl animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-xs font-bold text-primary">Create Workspace Project</h3>
               <button type="button" onClick={() => setShowCreateProjModal(false)} className="text-secondary hover:text-primary cursor-pointer">
@@ -483,7 +483,7 @@ export default function WorkspacePage() {
                   value={newProjName}
                   onChange={e => setNewProjName(e.target.value)}
                   placeholder="Competitor Research Q3..."
-                  className="w-full bg-white border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-sky-600"
+                  className="w-full bg-surface-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-border-focus"
                   required
                   autoFocus
                 />
@@ -494,7 +494,7 @@ export default function WorkspacePage() {
                   value={newProjDesc}
                   onChange={e => setNewProjDesc(e.target.value)}
                   placeholder="Describe the project scope and deliverables..."
-                  className="w-full h-20 bg-white border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-sky-600 resize-none"
+                  className="w-full h-20 bg-surface-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-primary outline-none focus:border-border-focus resize-none"
                 />
               </div>
             </div>

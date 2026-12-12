@@ -65,12 +65,22 @@ router.get('/trust-center', optionalAuth, (req: Request, res: Response) => {
   res.json({ success: true, trustReport })
 })
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 /**
  * 2. GET /api/security/audit-logs
  * Queries immutable security audit logs for the current tenant.
  */
 router.get('/audit-logs', authMiddleware, requirePermission('audit:read'), (req: Request, res: Response) => {
-  const tenantId = req.tenantId || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const { category, userId, resourceType, outcome, from, to, limit, offset } = req.query
 
   const queryResult = securityAuditLoggerService.queryLogs({
@@ -109,7 +119,8 @@ router.get('/audit-logs', authMiddleware, requirePermission('audit:read'), (req:
  * Exports immutable audit logs to RFC-4180 CSV or JSON.
  */
 router.get('/audit-logs/export', authMiddleware, requirePermission('audit:export'), (req: Request, res: Response) => {
-  const tenantId = req.tenantId || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const format = String(req.query.format || 'json').toLowerCase()
 
   // Log export to security audit log
@@ -141,7 +152,8 @@ router.get('/audit-logs/export', authMiddleware, requirePermission('audit:export
  * Returns the current tenant's data footprint and retention status.
  */
 router.get('/data-inventory', authMiddleware, requirePermission('security:view_trust_center'), async (req: Request, res: Response) => {
-  const tenantId = req.tenantId || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const inventory = await dataHandlingPolicyService.getDataInventory(tenantId)
   res.json({ success: true, inventory })
 })
@@ -151,7 +163,8 @@ router.get('/data-inventory', authMiddleware, requirePermission('security:view_t
  * Enforces GDPR Right to be Forgotten / Tenant Data Purge.
  */
 router.post('/data-purge', authMiddleware, requirePermission('security:data_purge'), async (req: Request, res: Response) => {
-  const tenantId = req.tenantId || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const userId = (req as any).user?.id || 'unknown_user'
   const scope = req.body.scope || 'all'
 

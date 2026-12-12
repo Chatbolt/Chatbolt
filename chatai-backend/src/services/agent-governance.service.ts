@@ -31,7 +31,7 @@ class AgentGovernanceService {
     let payload: any = {}
     let role: string = 'agent'
     let runId: string | undefined
-    let tenantId: string = '00000000-0000-0000-0000-000000000000'
+    let tenantId: string = ''
     let targetPath: string | undefined
 
     if (typeof arg1 === 'string') {
@@ -45,8 +45,12 @@ class AgentGovernanceService {
       payload = arg1.payload || {}
       role = arg1.role || 'agent'
       runId = arg1.runId
-      tenantId = arg1.tenantId || '00000000-0000-0000-0000-000000000000'
+      tenantId = arg1.tenantId || ''
       targetPath = payload?.filePath || payload?.path || payload?.targetPath
+    }
+
+    if (!tenantId) {
+      return { allowed: false, reason: 'tenantId is required for permission governance evaluation; fail-closed enforcement active' }
     }
 
     // Check with permission system service (standing rules, granular scopes, danger invariants)

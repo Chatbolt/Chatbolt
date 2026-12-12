@@ -68,9 +68,13 @@ export class TeamLeadAgent {
         }
 
         // Save delegated task record to shared team memory
+        const tenantId = context?.tenantId
+        if (!tenantId) {
+          throw new Error('context.tenantId is required for delegating team task; fallback tenant identifiers are prohibited')
+        }
         await saveTeamMemory(
           teamId,
-          context?.tenantId || '00000000-0000-0000-0000-000000000000',
+          tenantId,
           `task:${taskId}`,
           JSON.stringify({
             taskId,
@@ -118,7 +122,10 @@ export class TeamLeadAgent {
       },
       execute: async (args: any, context?: any) => {
         const teamId = context?.teamId || 'default-team'
-        const tenantId = context?.tenantId || '00000000-0000-0000-0000-000000000000'
+        const tenantId = context?.tenantId
+        if (!tenantId) {
+          throw new Error('context.tenantId is required; fallback tenant identifiers are prohibited')
+        }
         await saveTeamMemory(
           teamId,
           tenantId,
@@ -160,7 +167,10 @@ export class TeamLeadAgent {
       execute: async (args: any, context?: any) => {
         const { failed_role, failed_task_id, error_message, alternative_role, action = 'reassign' } = args
         const teamId = context?.teamId || 'default-team'
-        const tenantId = context?.tenantId || '00000000-0000-0000-0000-000000000000'
+        const tenantId = context?.tenantId
+        if (!tenantId) {
+          throw new Error('context.tenantId is required; fallback tenant identifiers are prohibited')
+        }
         const runId = context?.runId || `team-run-${Date.now()}`
 
         logger.warn(`[TeamLead] Handling failed subtask '${failed_task_id}' for role '${failed_role}': ${error_message}`)
@@ -248,7 +258,10 @@ export class TeamLeadAgent {
   async run(input: TeamLeadGoalInput): Promise<AgentOutput> {
     const startTime = Date.now()
     const teamId = input.teamId || 'default-team'
-    const tenantId = input.tenantId || '00000000-0000-0000-0000-000000000000'
+    const tenantId = input.tenantId
+    if (!tenantId) {
+      throw new Error('input.tenantId is required; fallback tenant identifiers are prohibited')
+    }
     const runId = (input.context as any)?.runId || `team-run-${Date.now()}`
     const mission = input.mission || input.task || 'General Team Objective'
 

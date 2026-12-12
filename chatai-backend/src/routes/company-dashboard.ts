@@ -12,6 +12,15 @@ const router = Router()
 // All company dashboard routes require authentication
 router.use(authMiddleware)
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 /**
  * GET /api/company/blueprints
  * Lists all multi-team company blueprints
@@ -32,7 +41,8 @@ router.get('/blueprints', async (_req: Request, res: Response) => {
  */
 router.post('/instantiate', entitlementService.requireEntitlement('company_orchestration'), async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { blueprint_key, name } = req.body
 
     const company = await companyOrchestratorService.instantiateCompany({
@@ -54,7 +64,8 @@ router.post('/instantiate', entitlementService.requireEntitlement('company_orche
  */
 router.post('/mission', entitlementService.requireEntitlement('company_orchestration'), async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const { company_id, mission, blueprint_key } = req.body
 
     if (!mission) {
@@ -81,7 +92,8 @@ router.post('/mission', entitlementService.requireEntitlement('company_orchestra
  */
 router.get('/:id/status', async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const companyId = req.params.id
 
     const status = await companyOrchestratorService.getCompanyStatus(companyId, tenantId)
@@ -98,7 +110,8 @@ router.get('/:id/status', async (req: Request, res: Response) => {
  */
 router.get('/:id/accountability', async (req: Request, res: Response) => {
   try {
-    const tenantId = (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const companyId = req.params.id
     const runId = req.query.run_id as string | undefined
 
@@ -116,7 +129,8 @@ router.get('/:id/accountability', async (req: Request, res: Response) => {
  */
 router.post('/:id/post-mortem', entitlementService.requireEntitlement('sla_post_mortem'), async (req: Request, res: Response) => {
   try {
-    const tenantId = req.tenantId || (req as any).tenant?.id || '00000000-0000-0000-0000-000000000000'
+    const tenantId = getStrictTenantId(req, res)
+    if (!tenantId) return
     const companyId = req.params.id
     const { team_id, mission, run_id, error_reason, severity } = req.body
 

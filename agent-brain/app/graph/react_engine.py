@@ -8,6 +8,7 @@ from app.graph.state import AgentState
 from app.graph.prompt_builder import build_messages
 from app.providers.factory import get_llm, get_resilient_llm
 from app.schemas import StepRequest, StepResponse, ToolCallRequest
+from app.skills import skills_registry
 
 def convert_tools_to_openai_schema(tools: List[Any]) -> List[Dict[str, Any]]:
     """Converts internal ToolDefinition models into standard OpenAI/LangChain tool binding schemas."""
@@ -101,8 +102,26 @@ def run_react_step(req: StepRequest) -> StepResponse:
     completion_tokens = 0
     cached_tokens = 0
 
+    # 0. Skill-matching step in planning phase: load only applicable skills
+    matched_skills = []
+    if not req.disable_skills:
+        if req.force_skills:
+            matched_skills = skills_registry.get_skills_by_name(req.force_skills)
+        elif req.skills:
+            matched_skills = skills_registry.get_skills_by_name(req.skills)
+        else:
+            skill_pairs = skills_registry.match_skills(
+                task=req.task,
+                context=req.context,
+                role=req.agent_role,
+                max_skills=2
+            )
+            matched_skills = [pair[0] for pair in skill_pairs]
+
+    matched_skill_names = [s.name for s in matched_skills]
+
     # 1. Initialize messages and state
-    messages = build_messages(req)
+    messages = build_messages(req, matched_skills=matched_skills)
     initial_state: AgentState = {
         "messages": messages,
         "task": req.task,
@@ -115,6 +134,7 @@ def run_react_step(req: StepRequest) -> StepResponse:
         "max_steps": req.max_steps,
         "tokens_used": 0,
         "error": None,
+        "matched_skills": matched_skill_names,
     }
 
     # 2. Get LLM from factory with automated fallback resilience
@@ -270,6 +290,7 @@ def run_react_step(req: StepRequest) -> StepResponse:
             final_output=final_state.get("final_output"),
             critic_applied=critic_applied,
             failure_reason=failure_reason,
+            matched_skills=matched_skill_names,
             duration_ms=duration_ms,
             tokens_used=total_tokens,
             prompt_tokens=prompt_tokens,
@@ -292,6 +313,7 @@ def run_react_step(req: StepRequest) -> StepResponse:
             error=err_msg,
             critic_applied=critic_applied,
             failure_reason=err_msg,
+            matched_skills=matched_skill_names if 'matched_skill_names' in locals() else [],
             duration_ms=duration_ms,
         )
 

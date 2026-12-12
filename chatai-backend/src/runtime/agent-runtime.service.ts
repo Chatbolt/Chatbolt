@@ -83,7 +83,12 @@ export class AgentRuntimeService {
       systemPrompt: config.systemPrompt || `You are an autonomous ${config.role} agent.`,
       toolAccessList: config.toolAccessList || ['web_search', 'file_read', 'query_team_memory'],
       teamId: config.teamId,
-      tenantId: config.tenantId || '00000000-0000-0000-0000-000000000000',
+      tenantId: (() => {
+        if (!config.tenantId) {
+          throw new Error('config.tenantId is required to register an agent; fallback tenant identifiers are prohibited')
+        }
+        return config.tenantId
+      })(),
       status: 'idle',
       lastActiveAt: new Date().toISOString(),
       totalTasksCompleted: 0

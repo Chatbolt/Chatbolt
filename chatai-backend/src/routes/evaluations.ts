@@ -54,9 +54,19 @@ router.post('/regression', (req: Request, res: Response) => {
   res.json({ success: true, drifted: result.drifted, report: result.report })
 })
 
+function getStrictTenantId(req: Request, res: Response): string | null {
+  const tenantId = req.tenantId || (req as any).tenant?.id || (req as any).user?.tenant?.id || (req as any).user?.tenant_id
+  if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+    res.status(401).json({ error: 'Tenant membership required' })
+    return null
+  }
+  return tenantId
+}
+
 // 6. GET /api/evaluations/custom - List custom eval cases
 router.get('/custom', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const role = req.query.role as string | undefined
   const cases = agentCompetencyEvalService.listCustomEvalCases(tenantId, role)
   res.json({ success: true, cases })
@@ -64,7 +74,8 @@ router.get('/custom', (req: Request, res: Response) => {
 
 // 7. POST /api/evaluations/custom - Create a custom eval case
 router.post('/custom', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const { role, name, inputPrompt, expectedKeywords = [], requiredTools = [], forbiddenTools = [], minimumPassScore = 70 } = req.body
 
   if (!role || !name || !inputPrompt) {
@@ -87,7 +98,8 @@ router.post('/custom', (req: Request, res: Response) => {
 
 // 8. POST /api/evaluations/custom/:id/run - Run custom eval against agent output
 router.post('/custom/:id/run', (req: Request, res: Response) => {
-  const tenantId = (req.tenantId as string) || '00000000-0000-0000-0000-000000000000'
+  const tenantId = getStrictTenantId(req, res)
+  if (!tenantId) return
   const evalId = req.params.id
   const { actualAgentOutput } = req.body
 

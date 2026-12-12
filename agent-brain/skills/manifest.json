@@ -1,0 +1,81 @@
+{
+  "version": "1.0.0",
+  "description": "Chatbolt Agent-Brain Reusable Skills Catalog",
+  "skills": [
+    {
+      "name": "tdd-workflow",
+      "description": "Test-Driven Development workflow principles (Red-Green-Refactor cycle). Use when writing tests first, implementing features via tests, or test-first bug fixing.",
+      "triggers": [
+        "tdd",
+        "test-driven",
+        "test driven",
+        "red-green",
+        "red green",
+        "red-green-refactor",
+        "test first",
+        "tests first",
+        "write tests before implementation",
+        "unit test",
+        "unit testing",
+        "failing test"
+      ],
+      "path": "tdd-workflow/SKILL.md"
+    },
+    {
+      "name": "security-review",
+      "description": "Comprehensive security audit and vulnerability detection. Use when reviewing code for vulnerabilities (OWASP, injections, auth bypass, secret leaks, SSRF, fail-closed enforcement).",
+      "triggers": [
+        "security review",
+        "security audit",
+        "vulnerability",
+        "vulnerabilities",
+        "cve",
+        "owasp",
+        "injection",
+        "sqli",
+        "xss",
+        "auth bypass",
+        "secret leak",
+        "tenant isolation",
+        "fail closed",
+        "secure coding"
+      ],
+      "path": "security-review/SKILL.md"
+    },
+    {
+      "name": "code-review",
+      "description": "Systematic code quality, architecture, correctness, and maintainability review. Use when reviewing pull requests, diffs, refactorings, and general code quality.",
+      "triggers": [
+        "code review",
+        "review code",
+        "pr review",
+        "pull request review",
+        "diff review",
+        "code quality",
+        "clean code",
+        "architectural review",
+        "refactoring review"
+      ],
+      "path": "code-review/SKILL.md"
+    },
+    {
+      "name": "build-fix",
+      "description": "Systematic diagnosis and remediation of build, compilation, bundle, typing, or linter errors. Use when fixing broken builds or compiler/linter failures.",
+      "triggers": [
+        "build fix",
+        "fix build",
+        "broken build",
+        "compilation error",
+        "compiler error",
+        "type error",
+        "typescript error",
+        "bundling error",
+        "lint error",
+        "build failure",
+        "failing build"
+      ],
+      "path": "build-fix/SKILL.md"
+    }
+  ]
+}
+
