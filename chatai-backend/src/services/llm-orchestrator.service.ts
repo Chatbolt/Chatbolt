@@ -1,5 +1,6 @@
 import { logger } from './logger.service';
 import { OpenAI } from 'openai';
+import { cleanEnvVar, isValidConfiguredKey } from '../agents/base.agent';
 
 /**
  * Universal Multi-Provider Models (OpenRouter, OpenAI, Hugging Face)
@@ -21,25 +22,37 @@ export const NIM_MODELS = CHATBOLT_MODELS;
 
 export class LLMOrchestrator {
   private client: OpenAI;
+  private isGroq: boolean = false;
 
   constructor() {
-    const apiKey = process.env.OPENROUTER_API_KEY || 
-                   process.env.OPENAI_API_KEY || 
-                   process.env.HUGGINGFACE_API_KEY || 
-                   process.env.HF_API_KEY || 
-                   'mock_key';
+    const groqKey = cleanEnvVar('GROQ_API_KEY') || cleanEnvVar('groq_api_key');
+    const openRouterKey = cleanEnvVar('OPENROUTER_API_KEY');
+    const openAiKey = cleanEnvVar('OPENAI_API_KEY');
+    const hfKey = cleanEnvVar('HUGGINGFACE_API_KEY') || cleanEnvVar('HF_API_KEY');
 
-    const baseURL = process.env.OPENROUTER_API_KEY 
-      ? 'https://openrouter.ai/api/v1'
-      : process.env.HUGGINGFACE_API_KEY 
-        ? 'https://router.huggingface.co/v1' 
-        : 'https://api.openai.com/v1';
+    let apiKey = 'mock_key';
+    let baseURL = 'https://api.openai.com/v1';
+
+    if (isValidConfiguredKey(groqKey)) {
+      apiKey = groqKey;
+      baseURL = 'https://api.groq.com/openai/v1';
+      this.isGroq = true;
+    } else if (isValidConfiguredKey(openRouterKey)) {
+      apiKey = openRouterKey;
+      baseURL = 'https://openrouter.ai/api/v1';
+    } else if (isValidConfiguredKey(openAiKey)) {
+      apiKey = openAiKey;
+      baseURL = 'https://api.openai.com/v1';
+    } else if (isValidConfiguredKey(hfKey)) {
+      apiKey = hfKey;
+      baseURL = 'https://router.huggingface.co/v1';
+    }
 
     this.client = new OpenAI({
       apiKey,
       baseURL,
       timeout: 20000,
-      defaultHeaders: process.env.OPENROUTER_API_KEY ? {
+      defaultHeaders: (!this.isGroq && isValidConfiguredKey(openRouterKey)) ? {
         'HTTP-Referer': 'https://chatbolt.ai',
         'X-Title': 'Chatbolt AI Agent Workforce'
       } : undefined
@@ -53,7 +66,9 @@ export class LLMOrchestrator {
     max_tokens?: number;
     jsonMode?: boolean;
   }) {
-    const modelId = NIM_MODELS[params.model as keyof typeof NIM_MODELS] || params.model;
+    const modelId = this.isGroq
+      ? (cleanEnvVar('GROQ_MODEL') || 'llama-3.3-70b-versatile')
+      : (NIM_MODELS[params.model as keyof typeof NIM_MODELS] || params.model);
     
     try {
       logger.info(`[LLMOrchestrator] Dispatching to ${modelId}`);

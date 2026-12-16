@@ -17,7 +17,41 @@ export function cleanEnvVar(key: string): string {
   return cleaned
 }
 
+export function isValidConfiguredKey(key: string): boolean {
+  return Boolean(
+    key &&
+    !key.includes('your_') &&
+    !key.includes('your-') &&
+    !key.includes('...') &&
+    !key.startsWith('mock_') &&
+    key.length > 10
+  )
+}
+
+function resolveGroqModel(requestedModel: string): string {
+  const cleaned = requestedModel.replace(/^groq\//i, '')
+  const groqModels = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'llama3-70b-8192', 'llama3-8b-8192', 'mixtral-8x7b-32768', 'gemma2-9b-it']
+  if (groqModels.some(m => cleaned.toLowerCase().includes(m.toLowerCase())) || /^llama[-_]?3/i.test(cleaned)) {
+    return cleaned
+  }
+  return cleanEnvVar('GROQ_MODEL') || 'llama-3.3-70b-versatile'
+}
+
 // ── Providers ─────────────────────────────────────────────────────────────
+
+// 0. Groq Cloud (Ultra-Fast Inference Primary when GROQ_API_KEY is set)
+let _groqClient: OpenAI | null = null
+function getGroqClient(): OpenAI {
+  if (!_groqClient) {
+    const key = cleanEnvVar('GROQ_API_KEY') || cleanEnvVar('groq_api_key')
+    _groqClient = new OpenAI({
+      apiKey: key,
+      baseURL: 'https://api.groq.com/openai/v1',
+      timeout: 20000
+    })
+  }
+  return _groqClient
+}
 
 // 1. Hugging Face Router (Primary for Open Models / Free Tier)
 let _hfClient: OpenAI | null = null
@@ -122,21 +156,28 @@ export async function callLLM(
   const isKimiModel = currentModel.includes('kimi') || currentModel.startsWith('moonshotai/')
   const isPaidModel = currentModel.startsWith('gpt') || currentModel.includes('claude')
   const mistralKey = cleanEnvVar('MISTRAL_API_KEY') || cleanEnvVar('mistral_api_key')
+  const groqKey = cleanEnvVar('GROQ_API_KEY') || cleanEnvVar('groq_api_key')
+  const useGroq = isValidConfiguredKey(groqKey) && attempt === 1
   
   let client: OpenAI
   let effectiveModel = currentModel
+  let usingGroq = false
   
-  if (isKimiModel) {
+  if (useGroq) {
+    client = getGroqClient()
+    effectiveModel = resolveGroqModel(currentModel)
+    usingGroq = true
+  } else if (isKimiModel && isValidConfiguredKey(cleanEnvVar('OPENROUTER_API_KEY'))) {
     client = getKimiClient()
-  } else if (isPaidModel) {
+  } else if (isPaidModel && isValidConfiguredKey(cleanEnvVar('OPENROUTER_API_KEY'))) {
     client = getKimiClient()
     effectiveModel = currentModel === 'gpt-4o' ? 'moonshotai/kimi-k2.6' : 'moonshotai/kimi-k2.0'
-  } else if (currentModel.includes('mistral') && mistralKey) {
+  } else if ((currentModel.includes('mistral') || attempt > 1) && isValidConfiguredKey(mistralKey)) {
     client = getMistralClient()
     effectiveModel = 'mistral-large-latest'
   } else {
     client = getHFClient()
-    if (effectiveModel === 'Qwen/WebWorld-8B:featherless-ai') {
+    if (effectiveModel === 'Qwen/WebWorld-8B:featherless-ai' || isKimiModel || isPaidModel) {
       effectiveModel = 'Qwen/Qwen2.5-7B-Instruct'
     }
   }
@@ -146,13 +187,13 @@ export async function callLLM(
   }
 
   try {
-    logger.info(`[LLM] Calling ${currentModel} (Effective: ${effectiveModel}, Attempt ${attempt})`)
+    logger.info(`[LLM] Calling ${currentModel} (Effective: ${effectiveModel}, Provider: ${usingGroq ? 'Groq' : 'Fallback'}, Attempt ${attempt})`)
 
     // Inject "Think step by step" and confidence request (Block 1.3)
     const enhancedSystem = `${systemPrompt}\n\nIMPORTANT: Think step by step before answering. At the very end of your response, provide a confidence score between 0 and 1 in the format: "CONFIDENCE: 0.XX"`
 
     const kimiKey = cleanEnvVar('KIMI_K2_API_KEY') || cleanEnvVar('KIMI_API_KEY')
-    const isKimiRun = effectiveModel.includes('kimi') && kimiKey
+    const isKimiRun = !usingGroq && effectiveModel.includes('kimi') && kimiKey
 
     const params: any = {
       model: effectiveModel,
@@ -314,28 +355,35 @@ export async function callLLMStream(
   const isKimiModel = currentModel.includes('kimi') || currentModel.startsWith('moonshotai/')
   const isPaidModel = currentModel.startsWith('gpt') || currentModel.includes('claude')
   const mistralKey = cleanEnvVar('MISTRAL_API_KEY') || cleanEnvVar('mistral_api_key')
+  const groqKey = cleanEnvVar('GROQ_API_KEY') || cleanEnvVar('groq_api_key')
+  const useGroq = isValidConfiguredKey(groqKey)
 
   let client: OpenAI
   let effectiveModel = currentModel
-  
-  if (isKimiModel) {
+  let usingGroq = false
+
+  if (useGroq) {
+    client = getGroqClient()
+    effectiveModel = resolveGroqModel(currentModel)
+    usingGroq = true
+  } else if (isKimiModel && isValidConfiguredKey(cleanEnvVar('OPENROUTER_API_KEY'))) {
     client = getKimiClient()
-  } else if (isPaidModel) {
+  } else if (isPaidModel && isValidConfiguredKey(cleanEnvVar('OPENROUTER_API_KEY'))) {
     client = getKimiClient()
     effectiveModel = currentModel === 'gpt-4o' ? 'moonshotai/kimi-k2.6' : 'moonshotai/kimi-k2.0'
-  } else if (mistralKey) {
+  } else if (isValidConfiguredKey(mistralKey)) {
     client = getMistralClient()
     effectiveModel = 'mistral-large-latest'
   } else {
     client = getHFClient()
-    if (effectiveModel === 'Qwen/WebWorld-8B:featherless-ai') {
+    if (effectiveModel === 'Qwen/WebWorld-8B:featherless-ai' || isKimiModel || isPaidModel) {
       effectiveModel = 'Qwen/Qwen2.5-7B-Instruct'
     }
   }
 
   try {
     const kimiKey = cleanEnvVar('KIMI_K2_API_KEY') || cleanEnvVar('KIMI_API_KEY')
-    const isKimiRun = effectiveModel.includes('kimi') && kimiKey
+    const isKimiRun = !usingGroq && effectiveModel.includes('kimi') && kimiKey
 
     const params: any = {
       model: effectiveModel,

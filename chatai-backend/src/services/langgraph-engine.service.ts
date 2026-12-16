@@ -14,15 +14,30 @@ import { costIntelligenceService } from './cost-intelligence.service';
 import { optimizationEngineService } from './optimization-engine.service';
 import { supervisorService } from './supervisor.service';
 
-import { cleanEnvVar } from "../agents/base.agent";
+import { cleanEnvVar, isValidConfiguredKey } from "../agents/base.agent";
 
-// Setup LLM using Mistral AI or Hugging Face Router
+// Setup LLM using Groq Cloud (if configured), Mistral AI, or Hugging Face Router
 // Explicitly passes API keys to the ChatOpenAI client config per call without mutating global process.env.
 function getLLM(_modelName?: string) {
+  const groqKey = cleanEnvVar('GROQ_API_KEY') || cleanEnvVar('groq_api_key');
   const mistralKey = cleanEnvVar('MISTRAL_API_KEY') || cleanEnvVar('mistral_api_key');
   const hfKey = cleanEnvVar('HUGGINGFACE_API_KEY') || cleanEnvVar('HF_API_KEY');
 
-  if (mistralKey) {
+  if (isValidConfiguredKey(groqKey)) {
+    const groqModel = cleanEnvVar('GROQ_MODEL') || 'llama-3.3-70b-versatile';
+    logger.info(`Using Groq Cloud as primary LLM (${groqModel})...`);
+    return new ChatOpenAI({
+      modelName: groqModel,
+      temperature: 0.7,
+      apiKey: groqKey,
+      openAIApiKey: groqKey,
+      configuration: {
+        baseURL: 'https://api.groq.com/openai/v1',
+      },
+    });
+  }
+
+  if (isValidConfiguredKey(mistralKey)) {
     logger.info("Using Mistral AI as primary LLM (Mistral-Large)...");
     return new ChatOpenAI({
       modelName: 'mistral-large-latest',

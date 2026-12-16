@@ -69,11 +69,19 @@ def get_llm(config: ProviderConfig) -> BaseChatModel:
     max_tokens = config.max_tokens
 
     # Check for explicit mock requests, mock provider, or mock environment flag
+    groq_env = os.environ.get("GROQ_API_KEY", "")
+    has_valid_groq = bool(groq_env and "your_" not in groq_env and "..." not in groq_env and len(groq_env) > 10)
     if (
         provider in ("mock", "fake")
         or api_key in ("mock", "mock-chat-model", "fake")
         or os.environ.get("AGENT_BRAIN_MOCK_LLM") == "true"
-        or (not api_key and not os.environ.get("OPENROUTER_API_KEY") and not os.environ.get("OPENAI_API_KEY") and provider not in ("ollama", "custom", "openai_compatible"))
+        or (
+            not api_key
+            and not has_valid_groq
+            and not os.environ.get("OPENROUTER_API_KEY")
+            and not os.environ.get("OPENAI_API_KEY")
+            and provider not in ("ollama", "custom", "openai_compatible")
+        )
     ):
         return MockChatModel()
 
@@ -130,14 +138,18 @@ def get_llm(config: ProviderConfig) -> BaseChatModel:
     # 5. Generic OpenAI-Compatible (Ollama, LM Studio, Groq, vLLM, self-hosted)
     elif provider in ("custom", "openai_compatible", "ollama", "groq"):
         if not api_key:
-            api_key = os.environ.get("CUSTOM_LLM_API_KEY", "mock-custom-key")
+            if provider == "groq":
+                api_key = os.environ.get("GROQ_API_KEY", "mock-groq-key")
+            else:
+                api_key = os.environ.get("CUSTOM_LLM_API_KEY", "mock-custom-key")
         base_url = config.base_url or (
             "http://localhost:11434/v1" if provider == "ollama" else
             "https://api.groq.com/openai/v1" if provider == "groq" else
             "http://localhost:8000/v1"
         )
+        default_model = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile") if provider == "groq" else "qwen2.5-coder:7b"
         return ChatOpenAI(
-            model=model or "qwen2.5-coder:7b",
+            model=model or default_model,
             api_key=api_key,
             base_url=base_url,
             temperature=temp,
